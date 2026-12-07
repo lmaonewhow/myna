@@ -15,4 +15,6 @@ Guidance for agents working in this repository. Automated checks live in `npm te
 - Extension logs stay tagged `[agentbrowser]`; server modules use their per-file tag/helper. Never log secrets or stored credential contents. `mcp-proxy.mjs` must write only protocol frames to stdout.
 - Chat transcripts belong to the hub, not the panel. A chat is live only while its adapter session remains registered; dead chats are read-only and a new send detaches into a fresh chat id.
 - Wire-shape changes require a matching `## protocol vX.Y` section and `PROTOCOL_VERSION` bump in the same change.
+- Input humanization is on by default because page-visible automation timing is product behavior, not cosmetic polish. Do not bypass it in tests except where the test is specifically about timing or the `humanize:false` escape hatch.
+- Tab occupancy and popup-window warnings are advisory by design: surface them to agents, but do not turn them into hidden locking behavior.
 - Make minimal focused edits and never commit secrets.

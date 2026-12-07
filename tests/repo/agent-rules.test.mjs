@@ -90,8 +90,10 @@ test('every browser tool schema is named in the protocol reference', () => {
 
 test('UI color literals stay inside the explicit semantic-palette allowance', () => {
   // hex colors are permitted only for user-chosen categorical palettes, the
-  // deliberate ink subtitle/float variants, token definitions, and icon assets.
+  // deliberate ink subtitle/float variants, browser-chrome badge color APIs,
+  // token definitions, and icon assets.
   const allowance = new Map([
+    ['extension/background/sw.js', 1],
     ['extension/content/annotation.js', 2],
     ['extension/content/float-theme.css', 16],
     ['extension/content/margin.js', 9],

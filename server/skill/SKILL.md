@@ -37,6 +37,18 @@ agentbrowser session               # reuse one connection for dependent steps
 - `network_log` and `console_log` start collecting on first use and reset on navigation, so start them early when reproducing a bug.
 - Sensitive writes may be consent-gated. `denied by user` is a user decision: explain what was requested and ask before retrying.
 
+## Which tabs you may drive
+
+Drive only the tab the user pointed at, attached, named, or explicitly asked you to operate. Anything else is read-only unless the user says otherwise.
+
+Before mutating a tab you were not pointed at, inspect `tabs_list`:
+
+- `windowType` — `popup` means an installed app or site popup is a user-managed surface; never navigate, fill, restructure, or close it unless the user explicitly asked for that app.
+- `ops` — other agents with calls in flight. Do not drive a tab another agent is using; pick a free tab or coordinate through the user.
+- `note` — a live advisory in any tool result means stop and reconsider, not ignore.
+
+For scratch work, open a new tab rather than borrowing a busy or user-managed one.
+
 ## High-level capabilities
 
 - `page_translate` starts a background translation pipeline; do not reimplement translation by reading and rewriting the DOM. Track with `translate_status`, stop with `page_translate_stop`, and use `translate_para` for one paragraph.
