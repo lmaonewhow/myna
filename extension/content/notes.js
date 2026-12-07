@@ -892,7 +892,7 @@
 
   async function checkEnabled() {
     const r = await new Promise((resolve) => {
-      chrome.runtime.sendMessage({ target: "sw", cmd: "notes_state" }, (res) => {
+      chrome.runtime.sendMessage({ target: "sw", cmd: "plugin_state", id: "notes" }, (res) => {
         if (chrome.runtime.lastError) resolve({ enabled: false });
         else resolve(res || { enabled: false });
       });

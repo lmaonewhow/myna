@@ -132,6 +132,7 @@ test('service worker consumes translation through the background service registr
   assert.ok(sw.includes("cmd === 'service_call'"));
   assert.equal(/cmd === 'translate_ask'/.test(sw), false);
   assert.equal(/cmd === 'note_op'/.test(sw), false);
+  assert.equal(/cmd === 'notes_state'/.test(sw), false);
   assert.equal(/cmd === 'analyze_ask'/.test(sw), false);
   assert.ok(sw.includes("getService('notes')"));
   assert.ok(registry.includes('registerService'));
@@ -154,6 +155,7 @@ test('content scripts invoke background features through service_call', () => {
   assert.ok(videoAsk.includes('op: "askBatch"'));
   const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
   assert.equal(notes.includes('cmd: "note_op"'), false);
+  assert.equal(notes.includes('cmd: "notes_state"'), false);
   assert.ok(notes.includes('service: "notes"'));
 });
 

@@ -1060,10 +1060,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     );
     return true;
   }
-  if (message.cmd === 'notes_state') {
-    pluginStateResponse('notes', sendResponse);
-    return true;
-  }
   if (message.cmd === 'plugin_state') {
     // Generic per-plugin gate (v2.25): any content plugin resolves its
     // hub-side enabled flag the same way notes does.
