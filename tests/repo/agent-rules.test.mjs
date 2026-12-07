@@ -120,3 +120,15 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
   }
   assert.deepEqual(failures, []);
 });
+
+
+test('service worker consumes translation through the background service registry', () => {
+  const sw = readFileSync(path.join(root, 'extension/background/sw.js'), 'utf8');
+  const registry = readFileSync(path.join(root, 'extension/background/plugin-services.js'), 'utf8');
+  const translation = readFileSync(path.join(root, 'extension/background/translation-service.js'), 'utf8');
+  assert.equal(/import \* as translate from ['"]\.\/translate\.js['"]/.test(sw), false);
+  assert.equal(/translate\.(?:start|stop|status|translatePara|onResult|wireHub|ask|askBatch)/.test(sw), false);
+  assert.ok(sw.includes("getService('translate')"));
+  assert.ok(registry.includes('registerService'));
+  assert.ok(translation.includes("registerService('translate'"));
+});

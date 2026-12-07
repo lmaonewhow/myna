@@ -23,6 +23,60 @@ export function wireHub({ sendToHub, postToPanel }) {
 let hubSend = null;
 let panelPost = null;
 
+const askWaits = new Map(); // ts reqId -> settle
+const batchWaits = new Map(); // lc reqId -> settle
+let askSeq = 0;
+let batchSeq = 0;
+
+function settleLater(map, reqId, sendResponse, timeoutMs) {
+  const timer = setTimeout(() => {
+    if (map.delete(reqId)) sendResponse({ success: false, error: 'translate timeout' });
+  }, timeoutMs);
+  map.set(reqId, (res) => {
+    clearTimeout(timer);
+    sendResponse(res);
+  });
+}
+
+// One-shot selection translation, owned by the translation service rather
+// than the service-worker router. Replies are consumed in onResult below.
+export function ask(tabId, text, sendResponse) {
+  if (!hubSend) {
+    sendResponse({ success: false, error: 'translation service is not connected' });
+    return;
+  }
+  const reqId = `ts-${tabId}-${++askSeq}`;
+  settleLater(askWaits, reqId, sendResponse, 20000);
+  hubSend({
+    type: 'translate_request',
+    id: reqId,
+    tabId,
+    items: [{ tid: '0', text: String(text).slice(0, 4000) }],
+  });
+}
+
+// Small batch translation used by the video learning panel. Result keeps the
+// tid map intact instead of collapsing to one string.
+export function askBatch(tabId, texts, sendResponse) {
+  const items = Array.isArray(texts) ? texts.slice(0, 64) : [];
+  if (!items.length) {
+    sendResponse({ success: false, error: 'no items' });
+    return;
+  }
+  if (!hubSend) {
+    sendResponse({ success: false, error: 'translation service is not connected' });
+    return;
+  }
+  const reqId = `lc-${tabId}-${++batchSeq}`;
+  settleLater(batchWaits, reqId, sendResponse, 30000);
+  hubSend({
+    type: 'translate_request',
+    id: reqId,
+    tabId,
+    items: items.map((t, i) => ({ tid: String(i), text: String(t).slice(0, 2000) })),
+  });
+}
+
 async function loadSources() {
   if (sources) return sources;
   const [core, engine] = await Promise.all([
@@ -201,19 +255,43 @@ export function onBindingCalled(tabId, payload) {
 // translate_result from the hub — apply into the page engine. Batch ids are
 // "tr-<tab>-<engine-req>"; word lookups are "tw-<tab>-<tid>-<ts>".
 export function onResult(msg) {
+  const id = String((msg && msg.id) || '');
+  if (id.startsWith('ts-')) {
+    const settle = askWaits.get(id);
+    askWaits.delete(id);
+    if (!settle) return true;
+    if (msg.error) {
+      settle({ success: false, error: String(msg.error) });
+      return true;
+    }
+    const results = msg.results || {};
+    const text = results['0'] || Object.values(results)[0] || '';
+    if (text === '{{NO_TRANSLATION_NEEDED}}') settle({ success: false, error: 'text is already in the target language' });
+    else if (!text) settle({ success: false, error: 'provider returned nothing' });
+    else settle({ success: true, text });
+    return true;
+  }
+  if (id.startsWith('lc-')) {
+    const settle = batchWaits.get(id);
+    batchWaits.delete(id);
+    if (settle) {
+      if (msg.error) settle({ success: false, error: String(msg.error) });
+      else settle({ success: true, results: msg.results || {} });
+    }
+    return true;
+  }
   const tabId = pendingReqs.get(msg.id);
   pendingReqs.delete(msg.id);
   const s = sessions.get(tabId);
-  if (tabId == null || !s || !s.running) return;
+  if (tabId == null || !s || !s.running) return false;
   if (msg.error) {
     console.warn('[agentbrowser] translate request failed:', msg.error);
     if (panelPost) {
       panelPost({ type: 'translate_progress', tabId, error: String(msg.error) });
     }
-    return;
+    return true;
   }
   const results = msg.results || {};
-  const id = String(msg.id || '');
   const expr = id.startsWith('tw-')
     ? (() => {
         const [tid, text] = Object.entries(results)[0] || [];
@@ -222,10 +300,26 @@ export function onResult(msg) {
           : null;
       })()
     : `__abTranslate && __abTranslate.applyBatch(${Number(id.split('-').pop()) || 0}, ${JSON.stringify(results)})`;
-  if (!expr) return;
+  if (!expr) return true;
   evalRaw(tabId, expr).catch((err) => {
     console.warn('[agentbrowser] translate apply failed', err);
   });
+  return true;
+}
+
+// Background lifecycle hook: disabling the translate plugin stops live page
+// engines immediately instead of letting them fail whenever the next batch
+// reaches the hub. Stored prefs remain intact for the next enable.
+export function onPluginState(state) {
+  if (!state || state.id !== 'translate' || state.enabled) return;
+  for (const tabId of [...sessions.keys()]) {
+    stop(tabId).catch((err) => {
+      console.warn('[agentbrowser] translate disable cleanup failed', err);
+    });
+  }
+  for (const [reqId, tabId] of [...pendingReqs.entries()]) {
+    if (!sessions.has(tabId)) pendingReqs.delete(reqId);
+  }
 }
 
 // The page engine dies on navigation; a running session re-arms itself.

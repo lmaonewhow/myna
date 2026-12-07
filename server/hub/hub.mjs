@@ -552,9 +552,13 @@ const HUB_NOTES_TOOLS = new Set([
   "note_delete", "notes_stats",
 ]);
 
-function notesEnabled() {
-  const p = listPlugins().find((pl) => pl.id === "notes");
+function pluginEnabledById(id) {
+  const p = listPlugins().find((pl) => pl.id === id);
   return !!(p && isEnabled(p, config));
+}
+
+function notesEnabled() {
+  return pluginEnabledById("notes");
 }
 
 function hubNotesTool(tool, args = {}) {
@@ -2211,6 +2215,10 @@ async function handleTranslateRequest(ws, msg) {
       log("translate_result send failed:", err && err.message);
     }
   };
+  if (!pluginEnabledById("translate")) {
+    reply({ error: "translate plugin disabled" });
+    return;
+  }
   try {
     const r = await translator.handleRequest(msg);
     reply({ results: r.results, provider: r.provider, cached: r.cached });

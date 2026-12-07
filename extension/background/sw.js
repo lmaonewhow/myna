@@ -10,7 +10,8 @@ import { CSS_PATH_FN } from './inspect-core.js';
 import * as consent from './consent.js';
 import { createPanelRouter, windowIdFromPortName } from './panel-router.js';
 import { PRELOAD_PRESETS } from './stealth.js';
-import * as translate from './translate.js';
+import { getService, listServices } from './plugin-services.js';
+import './translation-service.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
@@ -849,25 +850,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // --- hub <-> panel routing --------------------------------------------------
 
 // Wires the translate coordinator once sendToOffscreen/postToPanel exist.
-translate.wireHub({
+const translateService = () => getService('translate');
+translateService().wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
   postToPanel: (message) => postToPanel(message),
 });
 subtitle.wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
 });
-
-// Selection toolbar's 翻译 item: a one-shot translate_request whose result
-// goes back to the content script's sendMessage response, not into the page
-// engine. Map reqId -> settle(sendResponse); ids are "ts-<tab>-<n>".
-const translateAsks = new Map();
-let translateAskSeq = 0;
-
-// Learn popup's bilingual cue list: same translate_request path but many
-// items (chunked per content-script call); ids are "lc-<tab>-<n>" and the
-// whole results map goes back, not just results['0'].
-const learnTrAsks = new Map();
-let learnTrAskSeq = 0;
 
 // Selection popup's 词典/长难句: one-shot analyze_request (ids "an-"), same
 // settle-map pattern as translate_ask.
@@ -990,7 +980,19 @@ function syncPluginRuntimeStates(rows) {
   pluginRuntimeStates.clear();
   for (const state of next.values()) pluginRuntimeStates.set(state.id, state);
   pluginRuntimeInitialized = true;
-  for (const state of changes) void broadcastPluginState(state);
+  for (const state of changes) {
+    void broadcastPluginState(state);
+    for (const [, service] of listServices()) {
+      if (typeof service.onPluginState !== 'function') continue;
+      try {
+        Promise.resolve(service.onPluginState(state)).catch((err) => {
+          console.warn('[agentbrowser] background plugin state handler failed', err);
+        });
+      } catch (err) {
+        console.warn('[agentbrowser] background plugin state handler failed', err);
+      }
+    }
+  }
 }
 
 function handlePluginsList(payload) {
@@ -1034,29 +1036,6 @@ function handleNoteOpMessage(tabId, message) {
     if (message[k] !== undefined) payload[k] = message[k];
   }
   sendToOffscreen({ target: 'offscreen', cmd: 'send', payload });
-}
-
-function handleTranslateAsk(tabId, text, sendResponse) {
-  const reqId = `ts-${tabId}-${++translateAskSeq}`;
-  const timer = setTimeout(() => {
-    if (translateAsks.delete(reqId)) {
-      sendResponse({ success: false, error: 'translate timeout' });
-    }
-  }, 20000);
-  translateAsks.set(reqId, (res) => {
-    clearTimeout(timer);
-    sendResponse(res);
-  });
-  sendToOffscreen({
-    target: 'offscreen',
-    cmd: 'send',
-    payload: {
-      type: 'translate_request',
-      id: reqId,
-      tabId,
-      items: [{ tid: '0', text: String(text).slice(0, 4000) }],
-    },
-  });
 }
 
 function postToPanel(message) {
@@ -1206,7 +1185,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ success: false, error: 'hub not connected' });
         return;
       }
-      handleTranslateAsk(tabId, message.text, sendResponse);
+      translateService().ask(tabId, message.text, sendResponse);
     });
     return true;
   }
@@ -1312,35 +1291,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (kind === 'cues_translate') {
       // Bilingual cue rows: relay the content script's text chunk to the
       // hub translate service; results map tid -> translated text.
-      const items = Array.isArray(message.items) ? message.items.slice(0, 64) : [];
-      if (!items.length) {
-        sendResponse({ success: false, error: 'no items' });
-        return true;
-      }
       if (!hubConnected) {
         sendResponse({ success: false, error: 'hub not connected' });
         return true;
       }
-      const reqId = `lc-${tabId}-${++learnTrAskSeq}`;
-      const timer = setTimeout(() => {
-        if (learnTrAsks.delete(reqId)) {
-          sendResponse({ success: false, error: 'translate timeout' });
-        }
-      }, 30000);
-      learnTrAsks.set(reqId, (res) => {
-        clearTimeout(timer);
-        sendResponse(res);
-      });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: {
-          type: 'translate_request',
-          id: reqId,
-          tabId,
-          items: items.map((t, i) => ({ tid: String(i), text: String(t).slice(0, 2000) })),
-        },
-      });
+      translateService().askBatch(tabId, message.items, sendResponse);
       return true;
     }
     if (!hubConnected) {
@@ -1508,39 +1463,8 @@ function handleHubMessage(payload) {
   } else if (payload.type === 'chat_list' || payload.type === 'chat_resumed') {
     postToPanel(payload);
   } else if (payload.type === 'translate_result') {
-    const id = String(payload.id || '');
-    if (id.startsWith('ts-')) {
-      const settle = translateAsks.get(id);
-      translateAsks.delete(id);
-      if (settle) {
-        if (payload.error) {
-          settle({ success: false, error: String(payload.error) });
-        } else {
-          const results = payload.results || {};
-          const text = results['0'] || Object.values(results)[0] || '';
-          // An empty or sentinel result is a failure for a one-shot ask —
-          // report it instead of settling success with no text to show.
-          if (text === '{{NO_TRANSLATION_NEEDED}}') {
-            settle({ success: false, error: 'text is already in the target language' });
-          } else if (!text) {
-            settle({ success: false, error: 'provider returned nothing' });
-          } else {
-            settle({ success: true, text });
-          }
-        }
-      }
-    } else if (id.startsWith('lc-')) {
-      const settle = learnTrAsks.get(id);
-      learnTrAsks.delete(id);
-      if (settle) {
-        if (payload.error) {
-          settle({ success: false, error: String(payload.error) });
-        } else {
-          settle({ success: true, results: payload.results || {} });
-        }
-      }
-    } else if (!subtitle.onResult(payload)) {
-      translate.onResult(payload);
+    if (!translateService().onResult(payload) && !subtitle.onResult(payload)) {
+      console.warn('[agentbrowser] unmatched translate_result dropped', payload.id);
     }
   } else if (payload.type === 'note_op_result') {
     const rec = noteOpTabs.get(String(payload.reqId || ''));
@@ -1826,9 +1750,9 @@ chrome.runtime.onConnect.addListener((port) => {
         try {
           const tabId = await resolveTabId(msg.tabId);
           if (msg.action === 'stop') {
-            await translate.stop(tabId);
+            await translateService().stop(tabId);
           } else if (msg.action === 'status') {
-            postToPanel({ type: 'translate_progress', tabId, ...(await translate.status(tabId)) });
+            postToPanel({ type: 'translate_progress', tabId, ...(await translateService().status(tabId)) });
             return;
           } else {
             if (msg.cfg && typeof msg.cfg === 'object') {
@@ -1836,7 +1760,7 @@ chrome.runtime.onConnect.addListener((port) => {
                 .set({ abTranslate: msg.cfg })
                 .catch((err) => console.warn('[agentbrowser] translate prefs save failed', err));
             }
-            await translate.start(tabId, msg.cfg || {});
+            await translateService().start(tabId, msg.cfg || {});
           }
         } catch (err) {
           console.warn('[agentbrowser] ui_translate failed', err);
@@ -2575,24 +2499,24 @@ const TOOLS = {
 
   async page_translate(args) {
     const tabId = await resolveTabId(args.tabId);
-    const r = await translate.start(tabId, args);
+    const r = await translateService().start(tabId, args);
     return { tabId, running: true, ...(r || {}) };
   },
 
   async page_translate_stop(args) {
     const tabId = await resolveTabId(args.tabId);
-    return { tabId, ...(await translate.stop(tabId)) };
+    return { tabId, ...(await translateService().stop(tabId)) };
   },
 
   async translate_para(args) {
     const tabId = await resolveTabId(args.tabId);
     if (args.tid == null) throw new Error('translate_para needs tid');
-    return { tabId, ...(await translate.translatePara(tabId, args.tid)) };
+    return { tabId, ...(await translateService().translatePara(tabId, args.tid)) };
   },
 
   async translate_status(args) {
     const tabId = await resolveTabId(args.tabId);
-    return { tabId, ...(await translate.status(tabId)) };
+    return { tabId, ...(await translateService().status(tabId)) };
   },
 
   // --- video subtitles (v2.16) ----------------------------------------------
