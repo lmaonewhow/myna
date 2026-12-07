@@ -20,7 +20,7 @@ export const useChatStore = defineStore('chat', {
     commands: [] as Array<{ name?: string }>,
     transport: null as HubTransport | null,
     currentTab: null as BrowserTabContext | null,
-    currentTabIncluded: true,
+    currentTabIncluded: false,
     tabContextStop: null as (() => void) | null,
   }),
   getters: {
@@ -65,7 +65,7 @@ export const useChatStore = defineStore('chat', {
         void source.getCurrentTab().then((tab) => {
           const changed = this.currentTab?.tabId !== tab?.tabId;
           this.currentTab = tab;
-          if (changed) this.currentTabIncluded = true;
+          if (changed) this.currentTabIncluded = false;
         });
       });
     },

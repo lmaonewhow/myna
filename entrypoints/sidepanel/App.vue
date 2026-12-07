@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PromptInputMessage } from '@/components/ai-elements/prompt-input'
-import { MoreHorizontalIcon } from '@lucide/vue'
+import { GlobeIcon, MoreHorizontalIcon } from '@lucide/vue'
 import { onBeforeUnmount, onMounted } from 'vue'
 import {
   DropdownMenu,
@@ -8,10 +8,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { InputGroupAddon } from '@/components/ui/input-group'
 import {
   Conversation,
   ConversationContent,
-  ConversationEmptyState,
   ConversationScrollButton,
 } from '@/components/ai-elements/conversation'
 import {
@@ -26,11 +26,9 @@ import {
   PromptInputActionMenuContent,
   PromptInputActionMenuTrigger,
   PromptInputBody,
-  PromptInputFooter,
   PromptInputSpeechButton,
   PromptInputSubmit,
   PromptInputTextarea,
-  PromptInputTools,
 } from '@/components/ai-elements/prompt-input'
 import { createChromeHubTransport } from '../../shared/adapters/chrome-hub-transport'
 import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-context'
@@ -83,9 +81,14 @@ function handlePromptError(error: { code: string, message: string }) {
         <img src="/icons/logo-22.png" alt="" width="18" height="18">
         <strong>Myna</strong>
       </div>
+    </header>
+
+    <section class="browser-status" :class="{ offline: !chat.connected }">
+      <span class="status-dot" />
+      <span class="status-copy">{{ chat.connected ? 'Myna can use this browser' : 'Waiting for the browser bridge' }}</span>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <button class="icon-button" type="button" aria-label="More actions">
+          <button class="icon-button status-menu-button" type="button" aria-label="More actions">
             <MoreHorizontalIcon :size="16" />
           </button>
         </DropdownMenuTrigger>
@@ -98,11 +101,6 @@ function handlePromptError(error: { code: string, message: string }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </header>
-
-    <section class="browser-status" :class="{ offline: !chat.connected }">
-      <span class="status-dot" />
-      <span>{{ chat.connected ? 'Myna can use this browser' : 'Waiting for the browser bridge' }}</span>
     </section>
 
     <div class="session-row">
@@ -140,12 +138,7 @@ function handlePromptError(error: { code: string, message: string }) {
       <ConversationScrollButton />
     </Conversation>
 
-    <main v-else class="empty-stage">
-      <ConversationEmptyState
-        title="Read this page with 小八"
-        description="Ask about the page, translate a passage, or keep a note while you read."
-      />
-    </main>
+    <main v-else class="empty-stage" />
 
     <footer class="bottom-dock">
       <button
@@ -155,6 +148,7 @@ function handlePromptError(error: { code: string, message: string }) {
         type="button"
         @click="chat.toggleCurrentTabIncluded"
       >
+        <GlobeIcon class="tab-icon" :size="14" />
         <span class="tab-title">{{ chat.currentTab.title }}</span>
         <span class="tab-action">
           {{ chat.currentTabIncluded ? 'Controlling this tab' : 'Let Myna control this tab' }}
@@ -168,30 +162,28 @@ function handlePromptError(error: { code: string, message: string }) {
         @error="handlePromptError"
       >
         <PromptInputBody>
-          <PromptInputTextarea
-            class="myna-textarea"
-            placeholder="Message"
-            :disabled="!chat.connected"
-          />
-        </PromptInputBody>
-        <PromptInputFooter class="myna-composer-footer">
-          <PromptInputTools>
+          <InputGroupAddon align="inline-start" class="composer-start">
             <PromptInputActionMenu>
               <PromptInputActionMenuTrigger class="composer-icon" />
               <PromptInputActionMenuContent>
                 <PromptInputActionAddAttachments />
               </PromptInputActionMenuContent>
             </PromptInputActionMenu>
-          </PromptInputTools>
-          <div class="composer-actions">
+          </InputGroupAddon>
+          <PromptInputTextarea
+            class="myna-textarea"
+            placeholder="Message"
+            :disabled="!chat.connected"
+          />
+          <InputGroupAddon align="inline-end" class="composer-end">
             <PromptInputSpeechButton class="composer-icon" />
             <PromptInputSubmit
-              class="submit-button"
+              :class="['submit-button', chat.streaming ? 'streaming' : 'idle']"
               :disabled="!chat.connected"
               :status="chat.streaming ? 'streaming' : 'ready'"
             />
-          </div>
-        </PromptInputFooter>
+          </InputGroupAddon>
+        </PromptInputBody>
       </PromptInput>
     </footer>
   </div>
