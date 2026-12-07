@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TOOLS } from '../../server/hub/tools.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+function walk(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === '.git') continue;
+    const file = path.join(dir, name);
+    const st = statSync(file);
+    if (st.isDirectory()) walk(file, out);
+    else out.push(file);
+  }
+  return out;
+}
+
+function blankStringsAndComments(source) {
+  let out = '';
+  let state = 'code';
+  let quote = '';
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i];
+    const n = source[i + 1];
+    if (state === 'line') {
+      if (c === '\n') { out += '\n'; state = 'code'; }
+      else out += ' ';
+      continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && n === '/') { out += '  '; i++; state = 'code'; }
+      else out += c === '\n' ? '\n' : ' ';
+      continue;
+    }
+    if (state === 'string') {
+      if (c === '\\') { out += '  '; i++; continue; }
+      if (c === quote) state = 'code';
+      out += c === '\n' ? '\n' : ' ';
+      continue;
+    }
+    if (c === '/' && n === '/') { out += '  '; i++; state = 'line'; continue; }
+    if (c === '/' && n === '*') { out += '  '; i++; state = 'block'; continue; }
+    if (c === "'" || c === '"' || c === '`') { quote = c; state = 'string'; out += ' '; continue; }
+    out += c;
+  }
+  return out;
+}
+
+function lineOf(source, index) {
+  return source.slice(0, index).split('\n').length;
+}
+
+test('production JavaScript has no empty catch blocks', () => {
+  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+    .flatMap((dir) => walk(dir))
+    .filter((file) => /\.(?:js|mjs)$/.test(file));
+  const failures = [];
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    const stripped = blankStringsAndComments(source);
+    const re = /catch\s*(?:\([^)]*\))?\s*\{([^}]*)\}/g;
+    for (const match of stripped.matchAll(re)) {
+      const body = match[1].trim();
+      if (body === '' || body === ';') {
+        failures.push(`${path.relative(root, file)}:${lineOf(stripped, match.index)}`);
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('hub protocol version matches the latest documented protocol section', () => {
+  const hub = readFileSync(path.join(root, 'server/hub/hub.mjs'), 'utf8');
+  const protocol = readFileSync(path.join(root, 'PROTOCOL.md'), 'utf8');
+  const version = hub.match(/const PROTOCOL_VERSION = "([^"]+)"/)?.[1];
+  assert.ok(version, 'PROTOCOL_VERSION constant missing');
+  const documented = [...protocol.matchAll(/^## protocol v(\d+\.\d+)\s*$/gm)].map((m) => m[1]);
+  assert.ok(documented.length, 'no ## protocol vX.Y sections found');
+  assert.equal(version, documented.at(-1));
+});
+
+test('every browser tool schema is named in the protocol reference', () => {
+  const protocol = readFileSync(path.join(root, 'PROTOCOL.md'), 'utf8');
+  const missing = TOOLS.map((tool) => tool.name).filter((name) => !protocol.includes(name));
+  assert.deepEqual(missing, []);
+});
+
+test('UI color literals stay inside the explicit semantic-palette allowance', () => {
+  // hex colors are permitted only for user-chosen categorical palettes, the
+  // deliberate ink subtitle/float variants, token definitions, and icon assets.
+  const allowance = new Map([
+    ['extension/content/annotation.js', 2],
+    ['extension/content/float-theme.css', 16],
+    ['extension/content/margin.js', 9],
+    ['extension/content/notes.js', 7],
+    ['extension/content/selection.js', 8],
+    ['extension/icons/make-icons.mjs', 1],
+    ['extension/page/subtitle-engine.js', 2],
+    ['extension/ui/ac-tokens.css', 16],
+    ['server/hub/admin.html', 5],
+    ['server/plugins/margin/plugin.json', 6],
+    ['server/plugins/notes/plugin.json', 5],
+  ]);
+  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+    .flatMap((dir) => walk(dir))
+    .filter((file) => /\.(?:js|mjs|css|html|json)$/.test(file));
+  const failures = [];
+  const hex = /#[0-9a-fA-F]{3,8}\b/g;
+  for (const file of files) {
+    const rel = path.relative(root, file).replaceAll(path.sep, '/');
+    const count = (readFileSync(file, 'utf8').match(hex) || []).length;
+    const max = allowance.get(rel) || 0;
+    if (count > max) failures.push(`${rel}: ${count} hex literals, allowance ${max}`);
+  }
+  assert.deepEqual(failures, []);
+});

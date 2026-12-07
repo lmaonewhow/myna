@@ -2567,7 +2567,12 @@ const httpServer = http.createServer((req, res) => {
   if (req.url && req.url.startsWith("/admin")) {
     adminHandler(req, res).catch((err) => {
       log("admin handler error:", err && err.message);
-      try { res.writeHead(500); res.end(); } catch { /* socket gone */ }
+      try {
+        res.writeHead(500);
+        res.end();
+      } catch (closeErr) {
+        log("admin error response failed:", closeErr && closeErr.message);
+      }
     });
     return;
   }

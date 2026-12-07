@@ -56,6 +56,32 @@ function describeTool(name) {
   return `${t.name}\n  ${t.description}\n  args: ${JSON.stringify(t.args.properties || {}, null, 2)}\n  required: ${JSON.stringify(t.args.required || [])}`;
 }
 
+export function toolNamesWithPlugins(caps) {
+  const names = new Set(TOOLS.map((t) => t.name));
+  for (const p of (caps && caps.plugins) || []) {
+    if (!p || !Array.isArray(p.tools)) continue;
+    if (p.enabled === false) {
+      for (const name of p.tools) names.delete(String(name));
+    } else {
+      for (const name of p.tools) names.add(String(name));
+    }
+  }
+  return names;
+}
+
+async function knownToolNames(client, timeoutMs, cache) {
+  if (cache.current) return cache.current;
+  cache.current = (async () => {
+    try {
+      return toolNamesWithPlugins(await client.capabilities(timeoutMs));
+    } catch (err) {
+      console.warn('[agentbrowser-cli] capability probe failed; core tool table only:', String((err && err.message) || err));
+      return new Set(TOOLS.map((t) => t.name));
+    }
+  })();
+  return cache.current;
+}
+
 function printAdapters(caps) {
   for (const a of caps.adapters || []) {
     const status =
@@ -82,6 +108,7 @@ Results print as JSON on stdout; failures print {"ok":false,"error":...} and the
 
 async function runSession(opts) {
   const client = createHubClient(opts.hub);
+  const toolCache = { current: null };
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stderr,
@@ -127,7 +154,7 @@ async function runSession(opts) {
         }
         const parsed = parseCommand(trimmed);
         if (!parsed) return;
-        if (!TOOLS.some((t) => t.name === parsed.tool)) {
+        if (!(await knownToolNames(client, parsed.flags.timeout || opts.timeout, toolCache)).has(parsed.tool)) {
           console.log(JSON.stringify({ ok: false, error: `unknown tool: ${parsed.tool} (run "tools")` }));
           return;
         }
@@ -206,11 +233,6 @@ async function main() {
     await runSession(opts);
     return;
   }
-  if (!TOOLS.some((t) => t.name === toolName)) {
-    console.error(`unknown tool: ${toolName} (run "agentbrowser tools")`);
-    process.exit(2);
-  }
-
   let args = {};
   if (argsJson) {
     try {
@@ -222,6 +244,11 @@ async function main() {
   }
 
   const client = createHubClient(opts.hub);
+  if (!(await knownToolNames(client, opts.timeout, { current: null })).has(toolName)) {
+    client.close();
+    console.error(`unknown tool: ${toolName} (run "agentbrowser tools")`);
+    process.exit(2);
+  }
   let result;
   try {
     result = await client.call(toolName, args, opts.timeout);
