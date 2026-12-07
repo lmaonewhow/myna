@@ -53,10 +53,10 @@ function lineOf(source, index) {
   return source.slice(0, index).split('\n').length;
 }
 
-test('production JavaScript has no empty catch blocks', () => {
-  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+test('production JavaScript and TypeScript have no empty catch blocks', () => {
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared')]
     .flatMap((dir) => walk(dir))
-    .filter((file) => /\.(?:js|mjs)$/.test(file));
+    .filter((file) => /\.(?:js|mjs|ts)$/.test(file));
   const failures = [];
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
@@ -106,9 +106,9 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['server/plugins/margin/plugin.json', 6],
     ['server/plugins/notes/plugin.json', 5],
   ]);
-  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared')]
     .flatMap((dir) => walk(dir))
-    .filter((file) => /\.(?:js|mjs|css|html|json)$/.test(file));
+    .filter((file) => /\.(?:js|mjs|ts|css|html|json|vue)$/.test(file));
   const failures = [];
   const hex = /#[0-9a-fA-F]{3,8}\b/g;
   for (const file of files) {

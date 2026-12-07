@@ -4,11 +4,12 @@ Guidance for agents working in this repository. Automated checks live in `npm te
 
 ## Orientation
 
-- `extension/` is a Chrome MV3 extension in plain JavaScript with no build step. `background/` is service-worker code, `content/` runs in pages, `panel/` is the chat UI, and `ui/ac-tokens.css` owns shared design tokens.
+- `extension/` contains the legacy Chrome MV3 system layer in plain JavaScript. `background/` is service-worker code, `content/` runs in pages, `panel/` is the old chat UI, and `ui/ac-tokens.css` owns shared design tokens. On this preview branch the packaged extension is built by WXT rather than loaded directly from this directory.
 - `server/` is the Node 20 local hub plus adapters. `hub/` owns the WebSocket broker and tool table; `adapters/` owns backend integrations; `proxy/` owns external CLI/MCP access.
-- `tests/` contains `node:test` suites. Use `npm test` for unit/repo checks and `npm run test:e2e` for hub round trips.
+- `tests/` contains `node:test` and Vitest suites. Use `npm test` for unit/repo/WXT build checks, `npm run typecheck` for Vue/TypeScript, and `npm run test:e2e` for hub round trips.
 - Treat `PROTOCOL.md`, `DESIGN.md`, `README*.md`, and `PLUGINS.md` as reference documents: open the smallest relevant section instead of reading them wholesale.
 - Brand and compatibility are separate layers: user-visible product copy comes from `extension/brand.js` or `server/brand.mjs`, while frozen storage/env identifiers are centralized in `server/compat.mjs`. Do not rename `.agentchat`, `AGENTCHAT_*`, DOM prefixes, or log tags as part of a visual rebrand.
+- WXT migration layers: `entrypoints/` owns extension entrypoint wrappers and the Vue side panel; `shared/domain/` is browser-independent state/event logic; `shared/ports/` defines browser-independent interfaces; `shared/adapters/` is the only place new UI code may call `chrome.*`; `shared/stores/` projects domain state for Vue. `public/content`, `public/page`, `public/ui`, and `public/icons` are generated compatibility mirrors, not source files — edit `extension/` and run `npm run sync:extension-assets`.
 
 ## Judgment rules not fully mechanized
 

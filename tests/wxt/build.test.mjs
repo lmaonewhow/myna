@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const out = path.join(root, '.output/chrome-mv3');
+
+function asset(rel) {
+  return path.join(out, rel);
+}
+
+test('WXT manifest preserves the extension surface', () => {
+  const manifest = JSON.parse(readFileSync(asset('manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.background.service_worker, 'background.js');
+  assert.equal(manifest.background.type, 'module');
+  assert.equal(manifest.side_panel.default_path, 'sidepanel.html');
+  assert.equal(manifest.content_scripts.length, 1);
+  assert.deepEqual(manifest.content_scripts[0].matches, ['*://*/*']);
+  assert.equal(manifest.content_scripts[0].all_frames, true);
+  assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
+  for (const permission of [
+    'debugger', 'tabs', 'storage', 'offscreen', 'sidePanel', 'contextMenus',
+    'scripting', 'notifications', 'tabCapture', 'activeTab', 'downloads', 'nativeMessaging',
+  ]) {
+    assert.ok(manifest.permissions.includes(permission), `missing permission ${permission}`);
+  }
+  assert.ok(manifest.host_permissions.includes('*://*/*'));
+  assert.ok(manifest.commands['toggle-notes-sidebar']);
+});
+
+test('WXT build emits pages and raw compatibility assets used by the legacy system layer', () => {
+  for (const rel of [
+    'background.js',
+    'offscreen.html',
+    'sidepanel.html',
+    'content-scripts/content.js',
+    'content-scripts/content.css',
+    'content/plugin-bus.js',
+    'content/float-guard.js',
+    'content/selection.js',
+    'content/annotation.js',
+    'content/video-ask.js',
+    'content/notes.js',
+    'content/margin.js',
+    'content/float-theme.css',
+    'content/annotation.css',
+    'ui/ac-tokens.css',
+    'page/translate-core.js',
+    'page/translate-engine.js',
+    'page/subtitle-core.js',
+    'page/subtitle-engine.js',
+    'page/subtitle-sidebar.js',
+    'icons/icon-128.png',
+  ]) {
+    assert.ok(existsSync(asset(rel)), `missing build asset ${rel}`);
+  }
+});
+
+test('generated service worker uses WXT output paths', () => {
+  const background = readFileSync(asset('background.js'), 'utf8');
+  assert.ok(background.includes('sidepanel.html'));
+  assert.ok(background.includes('offscreen.html'));
+  assert.ok(!background.includes('panel/sidepanel.html'));
+  assert.ok(!background.includes('offscreen/offscreen.html'));
+});

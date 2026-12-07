@@ -4,10 +4,27 @@
   "type": "module",
   "scripts": {
     "lint": "node --test tests/repo/*.test.mjs",
-    "test": "npm run lint && node --test tests/extension/*.test.mjs && npm --prefix server test",
-    "test:e2e": "npm --prefix server run test:e2e"
+    "test": "npm run lint && npm run test:vue && npm run test:wxt && node --test tests/extension/*.test.mjs && npm --prefix server test",
+    "test:e2e": "npm --prefix server run test:e2e",
+    "dev:extension": "npm run sync:extension-assets && wxt",
+    "build:extension": "npm run sync:extension-assets && wxt build",
+    "typecheck": "wxt prepare && vue-tsc --noEmit",
+    "test:vue": "vitest run tests/vue",
+    "sync:extension-assets": "node scripts/sync-extension-assets.mjs",
+    "test:wxt": "npm run build:extension && node --test tests/wxt/*.test.mjs"
   },
   "engines": {
     "node": ">=20.11"
+  },
+  "dependencies": {
+    "pinia": "^4.1.0",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@wxt-dev/module-vue": "^1.0.3",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1",
+    "wxt": "^0.21.5"
   }
 }

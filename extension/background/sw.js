@@ -85,7 +85,7 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) 
 // it serves instead of its own window's active tab.
 function openPanel(tabId) {
   const popup = () => {
-    const url = `${chrome.runtime.getURL('panel/sidepanel.html')}?bind=${tabId}`;
+    const url = `${chrome.runtime.getURL('sidepanel.html')}?bind=${tabId}`;
     chrome.windows.create({ url, type: 'popup', width: 420, height: 720 }).catch((err) => {
       console.warn('[agentbrowser] popup panel open failed', err);
     });
@@ -765,7 +765,7 @@ async function ensureOffscreen() {
   if (!creatingOffscreen) {
     creatingOffscreen = chrome.offscreen
       .createDocument({
-        url: 'offscreen/offscreen.html',
+        url: 'offscreen.html',
         reasons: ['WORKERS'],
         justification: 'persistent WebSocket to local agent hub',
       })
