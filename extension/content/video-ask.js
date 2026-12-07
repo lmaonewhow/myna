@@ -780,9 +780,10 @@ function onDownload(done) {
     chrome.runtime
       .sendMessage({
         target: "sw",
-        cmd: "video_download",
-        id: reqId,
-        url: String(location.href),
+        cmd: "service_call",
+        service: "media",
+        op: "download",
+        args: { id: reqId, url: String(location.href) },
       })
       .then((res) => {
         // Rejected up front (no hub, bad url) — surface it instead of
@@ -792,9 +793,9 @@ function onDownload(done) {
           done(false, String(res.error || "download rejected"));
         }
       })
-      .catch((err) => logWarn("video_download send failed", err));
+      .catch((err) => logWarn("media download service call failed", err));
   } catch (err) {
-    logWarn("video_download send failed", err);
+    logWarn("media download service call failed", err);
     dlDone = null;
     done(false, String((err && err.message) || err));
   }
@@ -815,12 +816,13 @@ function learnAsk(kind) {
   return chrome.runtime
     .sendMessage({
       target: "sw",
-      cmd: "learn_ask",
-      kind,
-      title: String(document.title || ""),
+      cmd: "service_call",
+      service: "media",
+      op: kind === "cues" ? "learnCues" : "learnAnalyze",
+      args: { kind, title: String(document.title || "") },
     })
     .catch((err) => {
-      logWarn("learn_ask send failed", err);
+      logWarn("media learn service call failed", err);
       return { success: false, error: String((err && err.message) || err) };
     });
 }
@@ -1103,17 +1105,17 @@ function onFetchSubs(kind, done) {
   if (!isContextValid()) return done(false, "extension context invalid");
   try {
     chrome.runtime
-      .sendMessage({ target: "sw", cmd: "subtitle_fetch", kind })
+      .sendMessage({ target: "sw", cmd: "service_call", service: "media", op: "subtitleFetch", args: { kind } })
       .then((res) => {
         if (res && res.success) done(true, String(res.name || "saved"));
         else done(false, String((res && res.error) || "fetch failed"));
       })
       .catch((err) => {
-        logWarn("subtitle_fetch send failed", err);
+        logWarn("subtitle fetch service call failed", err);
         done(false, String((err && err.message) || err));
       });
   } catch (err) {
-    logWarn("subtitle_fetch send failed", err);
+    logWarn("subtitle fetch service call failed", err);
     done(false, String((err && err.message) || err));
   }
 }

@@ -13,6 +13,7 @@ import { PRELOAD_PRESETS } from './stealth.js';
 import { getService, listServices } from './plugin-services.js';
 import './translation-service.js';
 import './notes-service.js';
+import './media-service.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
@@ -627,9 +628,6 @@ const annChats = new Map(); // chatId -> { tabId, annId }
 const pgChats = new Map(); // chatId -> {tabId}
 let pgSeq = 0;
 
-const learnChats = new Map(); // chatId -> { tabId }
-let learnChatSeq = 0; // nonce so each generation is a fresh chat, not a turn
-
 // --- tab recording (v2.7) ---------------------------------------------------
 // recordings: tabId -> { startedAt, markers: [{t,x,y,kind}] }. Markers are
 // pushed by coordinate-bearing tool dispatchers, so a zoom/pan edit track can
@@ -707,9 +705,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   for (const [chatId, ann] of annChats) {
     if (ann.tabId === tabId) annChats.delete(chatId);
   }
-  for (const [chatId, learn] of learnChats) {
-    if (learn.tabId === tabId) learnChats.delete(chatId);
-  }
+  getService('media').onTabRemoved(tabId);
   for (const [chatId, pg] of pgChats) {
     if (pg.tabId === tabId) pgChats.delete(chatId);
   }
@@ -859,13 +855,16 @@ translateService().wireHub({
 getService('notes').wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
 });
+getService('media').wireHub({
+  sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
+  isHubConnected: () => hubConnected,
+  startChat: (payload) => dispatchChat(payload),
+  getAdapter: () => lastPanelAdapter,
+  getHubHttpBase: () => hubHttpBase,
+});
 subtitle.wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
 });
-
-// Media menu 下载视频: reqId -> tabId so the hub's media_download_result
-// can be pushed back to the tab that asked (minutes-long; no response held).
-const mediaDlTabs = new Map();
 
 function pluginInfo(id) {
   const ps = (lastCapabilities && lastCapabilities.plugins) || [];
@@ -1103,13 +1102,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: false, error: 'bad service_call' });
       return true;
     }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
-      }
+    let service;
+    try {
+      service = getService(serviceId);
+    } catch (err) {
+      console.warn('[agentbrowser] service_call failed', err);
+      sendResponse({ success: false, error: String((err && err.message) || err) });
+      return true;
+    }
+    const invokeService = () => {
       try {
-        const service = getService(serviceId);
         if (typeof service.invoke === 'function') {
           service.invoke(tabId, op, message.args || {}, sendResponse);
           return;
@@ -1119,12 +1121,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ success: false, error: `unknown service operation: ${serviceId}.${op}` });
           return;
         }
-        invoke(tabId, message.args || {}, sendResponse);
+        invoke(tabId, message.args || {}, sendResponse, sender);
       } catch (err) {
         console.warn('[agentbrowser] service_call failed', err);
         sendResponse({ success: false, error: String((err && err.message) || err) });
       }
-    });
+    };
+    if (service.requiresHub === false) {
+      invokeService();
+    } else {
+      waitForHubConnected().then((ok) => {
+        if (!ok) {
+          sendResponse({ success: false, error: 'hub not connected' });
+          return;
+        }
+        invokeService();
+      });
+    }
     return true;
   }
   if (message.cmd === 'video_ask') {
@@ -1139,139 +1152,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (ok) => sendResponse({ success: ok }),
       () => sendResponse({ success: false })
     );
-    return true;
-  }
-  if (message.cmd === 'video_download') {
-    // Media menu's 下载视频: fire-and-forget to the hub (yt-dlp), the result
-    // returns later as a 'media_download_result' hub message — downloads can
-    // take minutes, so we do not hold sendResponse.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.url || !/^https?:\/\//.test(message.url)) {
-      sendResponse({ success: false, error: 'no tab/url' });
-      return true;
-    }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
-      }
-      const id = String(message.id || `dl-${tabId}-${Date.now()}`);
-      const timer = setTimeout(() => {
-        if (mediaDlTabs.delete(id)) {
-          chrome.tabs
-            .sendMessage(tabId, {
-              target: 'video-ask',
-              cmd: 'download_result',
-              ok: false,
-              error: 'download timed out',
-            })
-            .catch((err) => console.warn('[agentbrowser] download timeout notify failed', err));
-        }
-      }, 11 * 60 * 1000); // just past the hub's 10min yt-dlp cap
-      mediaDlTabs.set(id, { tabId, timer });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: { type: 'media_download', id, url: String(message.url) },
-      });
-      sendResponse({ success: true, started: true });
-    });
-    return true;
-  }
-  if (message.cmd === 'subtitle_fetch') {
-    // Media menu's 获取字幕/弹幕: probe + fetch + build the file body, then
-    // hand it to chrome.downloads — quick enough to hold sendResponse.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null) {
-      sendResponse({ success: false, error: 'no tab' });
-      return true;
-    }
-    subtitle
-      .fetchDownload(tabId, String(message.kind || 'subs'))
-      .then(async (r) => {
-        // octet-stream keeps the intended .srt/.xml extension — a text/plain
-        // data URL makes Chrome rewrite the download to .txt.
-        const url = 'data:application/octet-stream;charset=utf-8,' + encodeURIComponent(r.text);
-        await chrome.downloads.download({
-          url,
-          filename: r.filename,
-          saveAs: false,
-        });
-        sendResponse({ success: true, name: r.filename });
-      })
-      .catch((err) =>
-        sendResponse({
-          success: false,
-          error: String((err && err.message) || err),
-        })
-      );
-    return true;
-  }
-  if (message.cmd === 'learn_ask') {
-    // Learn popup: 'cues' returns the track for the 字幕 tab; 'summary' and
-    // 'danmaku' gather the transcript/danmaku here and start a hub chat
-    // whose streamed reply lands back in the popup via learn_event.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null) {
-      sendResponse({ success: false, error: 'no tab' });
-      return true;
-    }
-    const kind = String(message.kind || 'cues');
-    if (kind === 'cues') {
-      subtitle.fetchSubs(tabId).then(
-        (r) =>
-          sendResponse({ success: true, site: r.site, track: r.track, cues: r.cues }),
-        (err) =>
-          sendResponse({ success: false, error: String((err && err.message) || err) })
-      );
-      return true;
-    }
-    if (!hubConnected) {
-      sendResponse({ success: false, error: 'hub not connected' });
-      return true;
-    }
-    const title = String(message.title || (sender.tab && sender.tab.title) || 'this video');
-    const gather =
-      kind === 'danmaku'
-        ? subtitle.fetchDanmaku(tabId).then((r) => {
-            const step = Math.max(1, Math.floor(r.entries.length / 350));
-            const lines = r.entries
-              .filter((_, i) => i % step === 0)
-              .map((e) => `${Math.round(e.t)}s: ${e.text}`)
-              .join('\n');
-            return (
-              `你是弹幕舆情助手。这是视频「${title}」的弹幕（时间:内容，等距抽样 ${r.entries.length} 条）。` +
-              '用中文回答：观众在激烈讨论什么？归纳 3-5 个热议话题、各自观点倾向和出现的大致时间段。\n\n' +
-              lines
-            );
-          })
-        : subtitle.transcriptExcerpt(tabId).then((r) =>
-            `你是视频学习助手。这是视频「${title}」的字幕转写（时间线对齐节选）。` +
-            '用中文汇总：1) 主题概述 2) 分节要点 3) 三个值得记住的结论。\n\n' +
-            r.text
-          );
-    gather
-      .then((prompt) => {
-        const chatId = `learn-${tabId}-${++learnChatSeq}`;
-        learnChats.set(chatId, { tabId });
-        dispatchChat({
-          type: 'chat',
-          chatId,
-          text: prompt,
-          adapter: lastPanelAdapter || undefined,
-          context: {
-            currentTab: {
-              tabId,
-              url: (sender.tab && sender.tab.url) || '',
-              title,
-            },
-          },
-        });
-        sendResponse({ success: true, started: true });
-      })
-      .catch((err) =>
-        sendResponse({ success: false, error: String((err && err.message) || err) })
-      );
     return true;
   }
   if (message.cmd === 'page_ask') {
@@ -1403,29 +1283,8 @@ function handleHubMessage(payload) {
       console.warn('[agentbrowser] unmatched analyze_result dropped', payload.id);
     }
   } else if (payload.type === 'media_download_result') {
-    const rec = mediaDlTabs.get(String(payload.id || ''));
-    mediaDlTabs.delete(String(payload.id || ''));
-    if (rec) {
-      clearTimeout(rec.timer);
-      const notify = (ok, extra) =>
-        chrome.tabs
-          .sendMessage(rec.tabId, { target: 'video-ask', cmd: 'download_result', ok, ...extra })
-          .catch((err) => console.warn('[agentbrowser] download_result delivery failed', err));
-      if (payload.ok && payload.dl) {
-        // Hand the hub-served file to the browser's own download manager so
-        // it lands in Downloads and shows in the download history.
-        const name = String(payload.file || '').split(/[\\/]/).pop() || 'video';
-        chrome.downloads
-          .download({ url: hubHttpBase + payload.dl, filename: name, saveAs: false })
-          .then(() => notify(true, { file: name }))
-          .catch((err) =>
-            notify(false, {
-              error: `browser download failed: ${(err && err.message) || err}`,
-            })
-          );
-      } else {
-        notify(!!payload.ok, { file: payload.file, error: payload.error });
-      }
+    if (!getService('media').onDownloadResult(payload)) {
+      console.warn('[agentbrowser] unmatched media_download_result dropped', payload.id);
     }
   } else if (payload.type === 'summary_result') {
     subtitle.onSummary(payload);
@@ -2503,19 +2362,7 @@ function emitChatEvent(chatId, event, browser) {
       });
     return;
   }
-  const learn = learnChats.get(chatId);
-  if (learn) {
-    chrome.tabs
-      .sendMessage(learn.tabId, {
-        target: 'video-ask',
-        cmd: 'learn_event',
-        event,
-      })
-      .catch((err) => {
-        console.warn('[agentbrowser] learn event delivery failed', err);
-      });
-    return;
-  }
+  if (getService('media').handleChatEvent(chatId, event)) return;
   postToPanel({ type: 'chat_event', chatId, browser, event });
 }
 

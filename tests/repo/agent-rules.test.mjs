@@ -134,6 +134,10 @@ test('service worker consumes translation through the background service registr
   assert.equal(/cmd === 'note_op'/.test(sw), false);
   assert.equal(/cmd === 'notes_state'/.test(sw), false);
   assert.equal(/cmd === 'analyze_ask'/.test(sw), false);
+  assert.equal(/cmd === 'video_download'/.test(sw), false);
+  assert.equal(/cmd === 'subtitle_fetch'/.test(sw), false);
+  assert.equal(/cmd === 'learn_ask'/.test(sw), false);
+  assert.ok(sw.includes("getService('media')"));
   assert.ok(sw.includes("getService('notes')"));
   assert.ok(registry.includes('registerService'));
   assert.ok(translation.includes("registerService('translate'"));
@@ -147,12 +151,17 @@ test('content scripts invoke background features through service_call', () => {
     assert.equal(source.includes('cmd: "analyze_ask"'), false, rel);
     assert.equal(source.includes('cmd: "note_op"'), false, rel);
     assert.equal(source.includes('kind: "cues_translate"'), false, rel);
+    assert.equal(source.includes('cmd: "video_download"'), false, rel);
+    assert.equal(source.includes('cmd: "subtitle_fetch"'), false, rel);
+    assert.equal(source.includes('cmd: "learn_ask"'), false, rel);
   }
   const selection = readFileSync(path.join(root, 'extension/content/selection.js'), 'utf8');
   const videoAsk = readFileSync(path.join(root, 'extension/content/video-ask.js'), 'utf8');
   assert.ok(selection.includes('service: "translate"'));
   assert.ok(selection.includes('op: "analyze"'));
   assert.ok(videoAsk.includes('op: "askBatch"'));
+  assert.ok(videoAsk.includes('service: "media"'));
+  assert.ok(videoAsk.includes('learnAnalyze'));
   const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
   assert.equal(notes.includes('cmd: "note_op"'), false);
   assert.equal(notes.includes('cmd: "notes_state"'), false);
