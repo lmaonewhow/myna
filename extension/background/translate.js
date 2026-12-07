@@ -25,8 +25,10 @@ let panelPost = null;
 
 const askWaits = new Map(); // ts reqId -> settle
 const batchWaits = new Map(); // lc reqId -> settle
+const analyzeWaits = new Map(); // an reqId -> settle
 let askSeq = 0;
 let batchSeq = 0;
+let analyzeSeq = 0;
 
 function settleLater(map, reqId, sendResponse, timeoutMs) {
   const timer = setTimeout(() => {
@@ -36,6 +38,40 @@ function settleLater(map, reqId, sendResponse, timeoutMs) {
     clearTimeout(timer);
     sendResponse(res);
   });
+}
+
+// Dictionary/sentence analysis shares the hub's translation provider and
+// therefore lives behind the same content-callable translation service.
+export function analyze(tabId, args, sendResponse) {
+  const mode = args && (args.mode === 'dict' || args.mode === 'parse') ? args.mode : null;
+  const text = args && args.text;
+  if (!mode || !text) {
+    sendResponse({ success: false, error: 'bad analyze invocation' });
+    return;
+  }
+  if (!hubSend) {
+    sendResponse({ success: false, error: 'translation service is not connected' });
+    return;
+  }
+  const reqId = `an-${tabId}-${++analyzeSeq}`;
+  settleLater(analyzeWaits, reqId, sendResponse, 30000);
+  hubSend({
+    type: 'analyze_request',
+    id: reqId,
+    tabId,
+    mode,
+    text: String(text).slice(0, 4000),
+  });
+}
+
+export function onAnalyzeResult(payload) {
+  const id = String((payload && payload.id) || '');
+  const settle = analyzeWaits.get(id);
+  analyzeWaits.delete(id);
+  if (!settle) return false;
+  if (payload.error) settle({ success: false, error: String(payload.error) });
+  else settle({ success: true, text: payload.text, segments: payload.segments });
+  return true;
 }
 
 // One-shot selection translation, owned by the translation service rather

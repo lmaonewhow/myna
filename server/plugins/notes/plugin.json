@@ -177,6 +177,7 @@
   "capabilities": {
     "uses": [
       "host.prompt",
+      "host.background-services",
       "host.agent-tools",
       "host.page-bus",
       "host.lifecycle",

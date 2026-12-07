@@ -131,6 +131,9 @@ test('service worker consumes translation through the background service registr
   assert.ok(sw.includes("getService('translate')"));
   assert.ok(sw.includes("cmd === 'service_call'"));
   assert.equal(/cmd === 'translate_ask'/.test(sw), false);
+  assert.equal(/cmd === 'note_op'/.test(sw), false);
+  assert.equal(/cmd === 'analyze_ask'/.test(sw), false);
+  assert.ok(sw.includes("getService('notes')"));
   assert.ok(registry.includes('registerService'));
   assert.ok(translation.includes("registerService('translate'"));
 });
@@ -140,10 +143,37 @@ test('content scripts invoke background features through service_call', () => {
   for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js']) {
     const source = readFileSync(path.join(root, rel), 'utf8');
     assert.equal(source.includes('cmd: "translate_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "analyze_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "note_op"'), false, rel);
     assert.equal(source.includes('kind: "cues_translate"'), false, rel);
   }
   const selection = readFileSync(path.join(root, 'extension/content/selection.js'), 'utf8');
   const videoAsk = readFileSync(path.join(root, 'extension/content/video-ask.js'), 'utf8');
   assert.ok(selection.includes('service: "translate"'));
+  assert.ok(selection.includes('op: "analyze"'));
   assert.ok(videoAsk.includes('op: "askBatch"'));
+  const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
+  assert.equal(notes.includes('cmd: "note_op"'), false);
+  assert.ok(notes.includes('service: "notes"'));
+});
+
+
+test('hub core consumes notes through the hub service registry', () => {
+  const hub = readFileSync(path.join(root, 'server/hub/hub.mjs'), 'utf8');
+  const registry = readFileSync(path.join(root, 'server/hub/plugin-services.mjs'), 'utf8');
+  const notesService = readFileSync(path.join(root, 'server/hub/notes-service.mjs'), 'utf8');
+  assert.equal(/import \* as notes from ['"]\.\/notes\.mjs['"]/.test(hub), false);
+  assert.equal(/notes\.(?:listNotes|getNote|saveNote|readAsset)/.test(hub), false);
+  assert.ok(hub.includes('getHubService("notes")'));
+  assert.ok(registry.includes('registerHubService'));
+  assert.ok(notesService.includes('registerHubService("notes"'));
+});
+
+
+test('hub core consumes translation through the hub service registry', () => {
+  const hub = readFileSync(path.join(root, 'server/hub/hub.mjs'), 'utf8');
+  const translationService = readFileSync(path.join(root, 'server/hub/translate-service.mjs'), 'utf8');
+  assert.equal(/import \{ createTranslator \} from ['"]\.\/translate\.mjs['"]/.test(hub), false);
+  assert.ok(hub.includes('getHubService("translate")'));
+  assert.ok(translationService.includes('registerHubService("translate"'));
 });

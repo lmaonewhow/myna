@@ -1121,9 +1121,10 @@ function toggleSpeak() {
 async function analyzeAsk(mode, text) {
   const response = await chrome.runtime.sendMessage({
     target: "sw",
-    cmd: "analyze_ask",
-    mode,
-    text,
+    cmd: "service_call",
+    service: "translate",
+    op: "analyze",
+    args: { mode, text },
   });
   return response;
 }

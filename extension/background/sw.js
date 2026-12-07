@@ -12,6 +12,7 @@ import { createPanelRouter, windowIdFromPortName } from './panel-router.js';
 import { PRELOAD_PRESETS } from './stealth.js';
 import { getService, listServices } from './plugin-services.js';
 import './translation-service.js';
+import './notes-service.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
@@ -855,24 +856,16 @@ translateService().wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
   postToPanel: (message) => postToPanel(message),
 });
+getService('notes').wireHub({
+  sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
+});
 subtitle.wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
 });
 
-// Selection popup's 词典/长难句: one-shot analyze_request (ids "an-"), same
-// settle-map pattern as translation service calls.
-const analyzeAsks = new Map();
-let analyzeAskSeq = 0;
-
 // Media menu 下载视频: reqId -> tabId so the hub's media_download_result
 // can be pushed back to the tab that asked (minutes-long; no response held).
 const mediaDlTabs = new Map();
-
-// Notes plugin (v2.23): note_op calls from the page sidebar are relayed to
-// the hub over the offscreen socket; results go back to the asking tab via
-// chrome.tabs.sendMessage (target 'notes'), not the message response, so
-// nothing is held open across the network hop.
-const noteOpTabs = new Map(); // reqId -> {tabId, timer}
 
 function pluginInfo(id) {
   const ps = (lastCapabilities && lastCapabilities.plugins) || [];
@@ -1011,33 +1004,6 @@ function handlePluginsList(payload) {
   }
 }
 
-function handleNoteOpMessage(tabId, message) {
-  const reqId = String(message.reqId || '');
-  if (!reqId || tabId == null) return;
-  const timer = setTimeout(() => {
-    if (noteOpTabs.delete(reqId)) {
-      chrome.tabs
-        .sendMessage(tabId, {
-          target: 'notes',
-          cmd: 'op_result',
-          reqId,
-          ok: false,
-          error: 'note_op timeout',
-        })
-        .catch((err) => console.warn('[agentbrowser] note_op timeout delivery failed', err));
-    }
-  }, 30000);
-  noteOpTabs.set(reqId, { tabId, timer });
-  const payload = { type: 'note_op', reqId, op: message.op };
-  for (const k of [
-    'id', 'q', 'tag', 'domain', 'url', 'limit', 'title', 'content', 'text',
-    'tags', 'name', 'data', 'prefix', 'suffix', 'anchor', 'color', 'markId', 'scope',
-  ]) {
-    if (message[k] !== undefined) payload[k] = message[k];
-  }
-  sendToOffscreen({ target: 'offscreen', cmd: 'send', payload });
-}
-
 function postToPanel(message) {
   for (const windowId of panelRouter.route(message)) {
     const port = panelRouter.ports.get(windowId);
@@ -1094,11 +1060,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     );
     return true;
   }
-  if (message.cmd === 'note_op') {
-    handleNoteOpMessage(sender && sender.tab && sender.tab.id, message);
-    sendResponse({ success: true });
-    return true;
-  }
   if (message.cmd === 'notes_state') {
     pluginStateResponse('notes', sendResponse);
     return true;
@@ -1107,42 +1068,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Generic per-plugin gate (v2.25): any content plugin resolves its
     // hub-side enabled flag the same way notes does.
     pluginStateResponse(String(message.id || ''), sendResponse);
-    return true;
-  }
-  if (message.cmd === 'analyze_ask') {
-    const tabId = sender && sender.tab && sender.tab.id;
-    const mode = message.mode === 'dict' || message.mode === 'parse' ? message.mode : null;
-    if (tabId == null || !mode || !message.text) {
-      sendResponse({ success: false, error: 'bad analyze_ask' });
-      return true;
-    }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
-      }
-      const reqId = `an-${tabId}-${++analyzeAskSeq}`;
-      const timer = setTimeout(() => {
-        if (analyzeAsks.delete(reqId)) {
-          sendResponse({ success: false, error: 'analyze timeout' });
-        }
-      }, 30000);
-      analyzeAsks.set(reqId, (res) => {
-        clearTimeout(timer);
-        sendResponse(res);
-      });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: {
-          type: 'analyze_request',
-          id: reqId,
-          tabId,
-          mode,
-          text: String(message.text).slice(0, 4000),
-        },
-      });
-    });
     return true;
   }
   if (message.cmd === 'selection_clear') {
@@ -1189,6 +1114,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       try {
         const service = getService(serviceId);
+        if (typeof service.invoke === 'function') {
+          service.invoke(tabId, op, message.args || {}, sendResponse);
+          return;
+        }
         const invoke = service.invoke && service.invoke[op];
         if (typeof invoke !== 'function') {
           sendResponse({ success: false, error: `unknown service operation: ${serviceId}.${op}` });
@@ -1470,30 +1399,12 @@ function handleHubMessage(payload) {
       console.warn('[agentbrowser] unmatched translate_result dropped', payload.id);
     }
   } else if (payload.type === 'note_op_result') {
-    const rec = noteOpTabs.get(String(payload.reqId || ''));
-    noteOpTabs.delete(String(payload.reqId || ''));
-    if (rec) {
-      clearTimeout(rec.timer);
-      chrome.tabs
-        .sendMessage(rec.tabId, {
-          target: 'notes',
-          cmd: 'op_result',
-          reqId: payload.reqId,
-          ok: payload.ok === true,
-          result: payload.result,
-          error: payload.error,
-        })
-        .catch((err) => console.warn('[agentbrowser] note_op_result delivery failed', err));
+    if (!getService('notes').onResult(payload)) {
+      console.warn('[agentbrowser] unmatched note_op_result dropped', payload.reqId);
     }
   } else if (payload.type === 'analyze_result') {
-    const settle = analyzeAsks.get(String(payload.id || ''));
-    analyzeAsks.delete(String(payload.id || ''));
-    if (settle) {
-      if (payload.error) {
-        settle({ success: false, error: String(payload.error) });
-      } else {
-        settle({ success: true, text: payload.text, segments: payload.segments });
-      }
+    if (!translateService().onAnalyzeResult(payload)) {
+      console.warn('[agentbrowser] unmatched analyze_result dropped', payload.id);
     }
   } else if (payload.type === 'media_download_result') {
     const rec = mediaDlTabs.get(String(payload.id || ''));

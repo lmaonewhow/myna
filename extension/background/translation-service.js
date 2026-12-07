@@ -11,8 +11,10 @@ export const translationService = registerService('translate', {
   translatePara: translate.translatePara,
   onResult: translate.onResult,
   onPluginState: translate.onPluginState,
+  onAnalyzeResult: translate.onAnalyzeResult,
   invoke: {
     ask: translate.ask,
     askBatch: translate.askBatch,
+    analyze: translate.analyze,
   },
 });

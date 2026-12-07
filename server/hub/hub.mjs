@@ -21,9 +21,10 @@ import {
   pluginPrompt,
   toolVisible
 } from "./plugins.mjs";
-import * as notes from "./notes.mjs";
+import { getHubService } from "./plugin-services.mjs";
+import "./notes-service.mjs";
 import { ensureRemoteToken, startRemote } from "../remote.mjs";
-import { createTranslator } from "./translate.mjs";
+import "./translate-service.mjs";
 import { loadCatalog } from "../adapters/model-catalog.mjs";
 import {
   COMMANDS,
@@ -66,14 +67,15 @@ function consentPolicy() {
 // each extension are deduplicated, cached and fanned out to the configured
 // provider here — the chat loop never sees a token of it. getApiKey is a
 // hoisted function declaration, safe to reference before its definition.
-let translator = createTranslator({
+const translationService = () => getHubService("translate");
+let translator = translationService().createTranslator({
   config: config.translate || {},
   getKey: getApiKey,
 });
 
 function swapTranslator(cfg) {
   const prev = translator;
-  translator = createTranslator({ config: cfg || {}, getKey: getApiKey });
+  translator = translationService().createTranslator({ config: cfg || {}, getKey: getApiKey });
   try {
     prev.flushCache();
   } catch (err) {
@@ -547,6 +549,8 @@ function hubTranslateTool(tool, args = {}) {
 // answered on the hub against ~/.agentchat/notes/. Unlike translate tools
 // these are absent from effectiveTools when the plugin is disabled, so the
 // enabled check here is the authoritative gate.
+const notesService = () => getHubService("notes");
+
 const HUB_NOTES_TOOLS = new Set([
   "notes_list", "note_get", "note_save", "note_append", "note_quote",
   "note_delete", "notes_stats",
@@ -567,17 +571,17 @@ function hubNotesTool(tool, args = {}) {
     return r;
   };
   switch (tool) {
-    case "notes_list": return { notes: notes.listNotes(args) };
+    case "notes_list": return { notes: notesService().listNotes(args) };
     case "note_get": {
-      const n = notes.getNote(args.id);
+      const n = notesService().getNote(args.id);
       if (!n) throw new Error("note not found: " + args.id);
       return { note: n };
     }
-    case "note_save": return fail(notes.saveNote(args));
-    case "note_append": return fail(notes.appendContent(args.id, args.text));
-    case "note_quote": return fail(notes.appendQuote(args.id, args));
-    case "note_delete": return fail(notes.deleteNote(args.id));
-    case "notes_stats": return notes.notesStats();
+    case "note_save": return fail(notesService().saveNote(args));
+    case "note_append": return fail(notesService().appendContent(args.id, args.text));
+    case "note_quote": return fail(notesService().appendQuote(args.id, args));
+    case "note_delete": return fail(notesService().deleteNote(args.id));
+    case "notes_stats": return notesService().notesStats();
     default: throw new Error("unknown notes tool: " + tool);
   }
 }
@@ -586,25 +590,25 @@ function hubNotesTool(tool, args = {}) {
 // replies go back as note_op_result with the same reqId. All ops are gated
 // by the notes plugin being enabled.
 const NOTE_OPS = {
-  list: (a) => ({ notes: notes.listNotes(a) }),
+  list: (a) => ({ notes: notesService().listNotes(a) }),
   get: (a) => {
-    const n = notes.getNote(a.id);
+    const n = notesService().getNote(a.id);
     return n ? { note: n } : { error: "note not found: " + a.id };
   },
-  save: (a) => notes.saveNote(a),
-  update: (a) => notes.saveNote(a),
-  delete: (a) => notes.deleteNote(a.id),
-  append: (a) => notes.appendContent(a.id, a.text),
-  quote: (a) => notes.appendQuote(a.id, a),
-  asset: (a) => notes.addAsset(a.name, a.data),
-  tags: () => ({ tags: notes.listTags() }),
-  quotes_for_url: (a) => ({ quotes: notes.quotesForUrl(a.url) }),
-  marks_for_url: (a) => ({ marks: notes.marksForUrl(a.url) }),
-  mark_save: (a) => notes.saveMark(a),
-  mark_update: (a) => notes.updateMark(a),
-  mark_remove: (a) => notes.removeMark(a.id),
-  note_for_mark: (a) => ({ note: notes.noteForMark(a.markId) }),
-  stats: () => notes.notesStats(),
+  save: (a) => notesService().saveNote(a),
+  update: (a) => notesService().saveNote(a),
+  delete: (a) => notesService().deleteNote(a.id),
+  append: (a) => notesService().appendContent(a.id, a.text),
+  quote: (a) => notesService().appendQuote(a.id, a),
+  asset: (a) => notesService().addAsset(a.name, a.data),
+  tags: () => ({ tags: notesService().listTags() }),
+  quotes_for_url: (a) => ({ quotes: notesService().quotesForUrl(a.url) }),
+  marks_for_url: (a) => ({ marks: notesService().marksForUrl(a.url) }),
+  mark_save: (a) => notesService().saveMark(a),
+  mark_update: (a) => notesService().updateMark(a),
+  mark_remove: (a) => notesService().removeMark(a.id),
+  note_for_mark: (a) => ({ note: notesService().noteForMark(a.markId) }),
+  stats: () => notesService().notesStats(),
 };
 
 function handleNoteOp(ws, msg) {
@@ -2544,7 +2548,7 @@ const adminHandler = createAdminHandler({
     return r;
   },
   getConfig: () => config,
-  notes,
+  notes: notesService(),
 });
 
 const httpServer = http.createServer((req, res) => {
@@ -2576,7 +2580,7 @@ const httpServer = http.createServer((req, res) => {
   // served from ~/.agentchat/notes/assets/ (v2.23).
   if (req.method === "GET" && req.url && req.url.startsWith("/notes-assets/")) {
     const fname = decodeURIComponent(req.url.slice(14).split("?")[0]);
-    const a = notes.readAsset(fname);
+    const a = notesService().readAsset(fname);
     if (!a) {
       res.writeHead(404, { "content-type": "text/plain" });
       res.end("not found");

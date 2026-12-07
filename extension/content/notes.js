@@ -64,11 +64,11 @@
       }, timeoutMs);
       pendingOps.set(reqId, { resolve, timer });
       chrome.runtime
-        .sendMessage({ target: "sw", cmd: "note_op", reqId, op, ...args })
+        .sendMessage({ target: "sw", cmd: "service_call", service: "notes", op, args: { reqId, ...args } })
         .catch((err) => {
           pendingOps.delete(reqId);
           clearTimeout(timer);
-          logWarn("note_op send failed", err);
+          logWarn("notes service call failed", err);
           resolve({ __error: String(err && err.message) });
         });
     });
