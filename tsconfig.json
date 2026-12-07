@@ -4,7 +4,9 @@
     "allowJs": true,
     "checkJs": false,
     "strict": true,
-    "types": []
+    "types": [],
+    "resolveJsonModule": true,
+    "esModuleInterop": true
   },
   "include": [
     "entrypoints/**/*.ts",

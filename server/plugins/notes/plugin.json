@@ -172,5 +172,19 @@
       "pink": "粉",
       "purple": "紫"
     }
+  },
+  "category": "reading",
+  "capabilities": {
+    "uses": [
+      "host.prompt",
+      "host.agent-tools",
+      "host.page-bus",
+      "host.page-toolbar",
+      "host.config"
+    ],
+    "provides": [
+      "service.notes",
+      "service.marks"
+    ]
   }
 }

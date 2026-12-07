@@ -1804,3 +1804,27 @@ Panel-driven plugin controls become explicit and window-safe.
   to start/stop/status translation for; when absent the legacy panel-window
   resolution remains. This matters for popup-bound panels and multi-window
   browsers where the focused window is not necessarily the panel's target.
+
+## protocol v2.35
+
+Plugin descriptors carry capability contracts for the plugin store and
+developer-facing API surface.
+
+- `plugins[]` rows (both the `plugins` frame and `capabilities.plugins[]`)
+  gain optional `category` and `capabilities` fields. `category` is a small
+  store grouping string such as `reading`, `media`, `safety`, or `general`.
+- `capabilities` is `{uses:[capabilityId], provides:[capabilityId]}`.
+  `uses` names host APIs the plugin consumes; `provides` names reusable
+  services it exports to other plugins. Ids are validated against
+  `shared/plugin-capabilities.json`; unknown ids are warned and dropped by
+  the hub rather than advertised as real interfaces. Plugins may consume
+  host or service capabilities, but may only `provide` `service.*` ids.
+- Capability registry rows carry `status`: `stable` means the interface is
+  implemented, `beta` means usable but changing, and `planned` is a design
+  commitment that must not be called yet. Clients must render planned APIs
+  as documentation/roadmap, never as available actions.
+- The first beta host APIs land on the content-side plugin bus:
+  `window.__abPlugins.context()` returns page URL/title/selection/viewport,
+  and `window.__abPlugins.ai.ask/askText` uses the existing `page_ask`
+  channel to start a page-scoped Myna turn without opening or hijacking the
+  side-panel chat.

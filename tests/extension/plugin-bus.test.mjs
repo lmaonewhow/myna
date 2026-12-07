@@ -13,7 +13,10 @@ let chromeStore;
 function load() {
   chromeStore = { pluginToolbar: {} };
   const listeners = [];
+  const messageListeners = [];
+  const runtimeMessages = [];
   globalThis.window = {};
+  globalThis.window.top = globalThis.window;
   globalThis.chrome = {
     storage: {
       local: {
@@ -22,9 +25,16 @@ function load() {
       },
       onChanged: { addListener: (fn) => listeners.push(fn) },
     },
+    runtime: {
+      sendMessage: (message) => {
+        runtimeMessages.push(message);
+        return Promise.resolve({ success: true, chatId: 'pg-1-1' });
+      },
+      onMessage: { addListener: (fn) => messageListeners.push(fn) },
+    },
   };
   new Function(src)();
-  return { bus: globalThis.window.__abPlugins, listeners };
+  return { bus: globalThis.window.__abPlugins, listeners, messageListeners, runtimeMessages };
 }
 
 beforeEach(() => {
@@ -107,11 +117,7 @@ test('page tools register and dispatch; unknown tool reports no page tool', asyn
   assert.equal(r.ok, false);
   assert.match(r.error, /x/);
   // the plugin_op message route resolves sendResponse with the envelope
-  const handler = msgs.find((fn) => {
-    let hit = null;
-    fn({ target: 'plugins', cmd: 'op', tool: 'page_reader', args: { action: 'enter' } }, null, (res) => { hit = res; });
-    return hit === null || true;
-  });
+  const handler = msgs.at(-1); // plugin_op listener is registered after the AI fanout listener
   assert.ok(handler);
   const res = await new Promise((resolve) =>
     handler({ target: 'plugins', cmd: 'op', tool: 'page_reader', args: { action: 'status' } }, null, resolve)
@@ -126,4 +132,58 @@ test('input-kind toolbar actions pass through registration like buttons', () => 
   const a = bus.toolbarActions().find((x) => x.kind === 'input');
   assert.ok(a);
   assert.equal(a.plugin, 'ask');
+});
+
+
+test('host context API returns page identity, selection, and viewport', () => {
+  globalThis.location = { href: 'https://example.test/article' };
+  globalThis.document = { title: 'Example article' };
+  globalThis.innerWidth = 1280;
+  globalThis.innerHeight = 800;
+  globalThis.scrollX = 10;
+  globalThis.scrollY = 300;
+  const { bus } = load();
+  globalThis.window.getSelection = () => ({ toString: () => 'selected words' });
+  assert.deepEqual(bus.context(), {
+    url: 'https://example.test/article',
+    title: 'Example article',
+    selection: { text: 'selected words' },
+    viewport: { width: 1280, height: 800, scrollX: 10, scrollY: 300 },
+  });
+  delete globalThis.location;
+  delete globalThis.document;
+  delete globalThis.innerWidth;
+  delete globalThis.innerHeight;
+  delete globalThis.scrollX;
+  delete globalThis.scrollY;
+});
+
+test('host AI ask API starts page-scoped chat and fans events to the requesting plugin', async () => {
+  const { bus, messageListeners, runtimeMessages } = load();
+  const events = [];
+  const response = await bus.ai.ask('summarize this page', {
+    selection: { text: 'selected words' },
+    onEvent: (event) => events.push(event),
+  });
+  assert.equal(response.success, true);
+  assert.equal(response.chatId, 'pg-1-1');
+  assert.equal(runtimeMessages[0].cmd, 'page_ask');
+  assert.equal(runtimeMessages[0].text, 'summarize this page');
+  assert.deepEqual(runtimeMessages[0].selection, { text: 'selected words' });
+
+  const pageAskListener = messageListeners[0];
+  pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'hello' } });
+  pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'done' } });
+  assert.deepEqual(events, [{ kind: 'token', text: 'hello' }, { kind: 'done' }]);
+});
+
+test('host AI askText collects token events into a text result', async () => {
+  const { bus, messageListeners } = load();
+  const resultPromise = bus.ai.askText('what is here?');
+  await new Promise((resolve) => setImmediate(resolve));
+  const pageAskListener = messageListeners[0];
+  pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'A ' } });
+  pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'page' } });
+  pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'done' } });
+  assert.deepEqual(await resultPromise, { ok: true, chatId: 'pg-1-1', text: 'A page' });
 });

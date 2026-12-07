@@ -1,3 +1,29 @@
+import capabilityRegistryData from '../plugin-capabilities.json';
+
+export type PluginCapabilityStatus = 'stable' | 'beta' | 'planned';
+
+export interface PluginCapabilityDefinition {
+  id: string;
+  name: string;
+  category: string;
+  status: PluginCapabilityStatus;
+  interface: string;
+  description: string;
+}
+
+export const PLUGIN_CAPABILITY_REGISTRY = capabilityRegistryData.capabilities as PluginCapabilityDefinition[];
+
+const capabilityById = new Map(PLUGIN_CAPABILITY_REGISTRY.map((capability) => [capability.id, capability]));
+
+export function pluginCapability(id: string): PluginCapabilityDefinition | null {
+  return capabilityById.get(id) || null;
+}
+
+export interface PluginCapabilityRefs {
+  uses: string[];
+  provides: string[];
+}
+
 export interface PluginDescriptor {
   id: string;
   name: string;
@@ -7,6 +33,8 @@ export interface PluginDescriptor {
   builtin: boolean;
   tools: string[];
   ui: Record<string, unknown>;
+  category: string;
+  capabilities: PluginCapabilityRefs;
 }
 
 export type PluginActionKind =
@@ -68,9 +96,20 @@ export function normalizePlugins(value: unknown): PluginDescriptor[] {
       ui: item.ui && typeof item.ui === 'object' && !Array.isArray(item.ui)
         ? item.ui as Record<string, unknown>
         : {},
+      category: typeof item.category === 'string' && item.category ? item.category : 'general',
+      capabilities: normalizeCapabilityRefs(item.capabilities),
     });
   }
   return out;
+}
+
+function normalizeCapabilityRefs(value: unknown): PluginCapabilityRefs {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { uses: [], provides: [] };
+  const item = value as Record<string, unknown>;
+  return {
+    uses: stringList(item.uses),
+    provides: stringList(item.provides),
+  };
 }
 
 export function actionsForPlugins(plugins: PluginDescriptor[]): PluginActionDefinition[] {

@@ -31,10 +31,31 @@ function userDir() {
 }
 
 const KNOWN_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
+const CAPABILITY_REGISTRY = JSON.parse(readFileSync(path.join(__dirname, "..", "..", "shared", "plugin-capabilities.json"), "utf8"));
+const KNOWN_CAPABILITY_IDS = new Set(CAPABILITY_REGISTRY.capabilities.map((capability) => capability.id));
 
 let logWarn = console.error;
 export function wirePlugins({ warn } = {}) {
   if (typeof warn === "function") logWarn = warn;
+}
+
+function capabilityList(value, pluginId, field) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const raw of value) {
+    const id = String(raw || "");
+    if (!id) continue;
+    if (!KNOWN_CAPABILITY_IDS.has(id)) {
+      logWarn(`[plugins] ${pluginId} declares unknown ${field} capability "${id}" — skipped`);
+      continue;
+    }
+    if (field === "provides" && !id.startsWith("service.")) {
+      logWarn(`[plugins] ${pluginId} cannot provide host capability "${id}" — skipped`);
+      continue;
+    }
+    out.push(id);
+  }
+  return [...new Set(out)];
 }
 
 function scanDir(dir, out, builtin) {
@@ -62,6 +83,11 @@ function scanDir(dir, out, builtin) {
         exposeTools: Array.isArray(m.exposeTools) ? m.exposeTools.map(String) : [],
         extraTools: Array.isArray(m.extraTools) ? m.extraTools : [],
         ui: m.ui && typeof m.ui === "object" ? m.ui : {},
+        category: typeof m.category === "string" && m.category ? m.category : "general",
+        capabilities: {
+          uses: capabilityList(m.capabilities && m.capabilities.uses, id, "uses"),
+          provides: capabilityList(m.capabilities && m.capabilities.provides, id, "provides"),
+        },
         enabled: m.enabled !== false, // manifest default: on
         builtin,
         dir: path.join(dir, e.name),
@@ -115,6 +141,8 @@ export function describePlugins(config) {
     builtin: p.builtin,
     tools: [...p.exposeTools, ...p.extraTools.map((t) => t && t.name).filter(Boolean)],
     ui: pluginUi(p, config),
+    category: p.category,
+    capabilities: p.capabilities,
   }));
 }
 
