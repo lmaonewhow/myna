@@ -85,7 +85,12 @@ store metadata. Current stable reusable services are margin cards, local
 notes, page marks, and translation/transcript pipelines. Planned host APIs
 cover plugin storage, tab control, page automation, browser inspection,
 consent, and media capture. Background service invocation is beta through the uniform
-`service_call` runtime route. Lifecycle events are beta through
+`service_call` runtime route. Headless feature capabilities now live behind
+explicit services (`translate`, `notes`, `media`, `ai`) rather than dedicated
+runtime messages; the service worker's remaining direct commands are limited
+to gesture-sensitive composer/panel actions (`selection_*`, `video_ask`), the
+MV3/offscreen control plane, recording acknowledgements, generic plugin state,
+and `service_call` itself. Lifecycle events are beta through
 `window.__abPlugins.onPluginState/pluginState`; plugins still need to implement
 their own DOM cleanup when disabled. Content plugins should subscribe instead
 of treating the first `plugin_state` answer as permanent:

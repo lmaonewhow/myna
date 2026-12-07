@@ -616,16 +616,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // --- annotations -------------------------------------------------------------
 //
-// The annotate* tools and annotation comments ride the content script in
-// annotation.js. Comments become chat turns whose chatId starts with "ann-";
-// annChats maps them back to their tab so the streamed reply is delivered to
-// the card on the page instead of the panel.
-
-const annChats = new Map(); // chatId -> { tabId, annId }
-// Learn popup chats (chatId 'learn-<tabId>'): 汇总/弹幕热议 generations
-// stream back to the page dialog, same pattern as annChats.
-// Page-ask chats (v2.25): pg-<tabId>-<n> streams back to the tab's margin
-// cards instead of the side panel — same prefix route as ann-/learn-.
+// Annotation comments and page-scoped plugin asks are owned by the AI host
+// service; media learn chats are owned by the media service. Both stream
+// events back to the originating page instead of the panel.
 // --- tab recording (v2.7) ---------------------------------------------------
 // recordings: tabId -> { startedAt, markers: [{t,x,y,kind}] }. Markers are
 // pushed by coordinate-bearing tool dispatchers, so a zoom/pan edit track can
@@ -700,9 +693,6 @@ function settleRecorder(op, message) {
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  for (const [chatId, ann] of annChats) {
-    if (ann.tabId === tabId) annChats.delete(chatId);
-  }
   getService('media').onTabRemoved(tabId);
   getService('ai').onTabRemoved(tabId);
   recordings.delete(tabId);
@@ -1152,39 +1142,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (ok) => sendResponse({ success: ok }),
       () => sendResponse({ success: false })
     );
-    return true;
-  }
-  if (message.cmd === 'annotation_comment') {
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.annId || !message.text) {
-      sendResponse({ success: false, error: 'missing tabId/annId/text' });
-      return true;
-    }
-    // Same annotation, same chatId — a second comment continues the thread.
-    const chatId = `ann-${message.annId}-${tabId}`;
-    annChats.set(chatId, { tabId, annId: message.annId });
-    const ann = message.annotation || {};
-    const text =
-      'The user commented on an annotation on the page you are reading together.\n' +
-      `Mark: ${ann.style || 'annotation'} on """${ann.quote || ''}"""\n` +
-      (ann.comment ? `The mark's note: ${ann.comment}\n` : '') +
-      `User's comment: ${message.text}\n` +
-      'Reply conversationally — your answer streams back onto the annotation card on the page. ' +
-      'Use annotate_reply for a short targeted reply, or just answer directly.';
-    dispatchChat({
-      type: 'chat',
-      chatId,
-      text,
-      adapter: lastPanelAdapter || undefined,
-      context: {
-        currentTab: {
-          tabId,
-          url: sender.tab.url || '',
-          title: sender.tab.title || '',
-        },
-      },
-    });
-    sendResponse({ success: true });
     return true;
   }
   if (message.cmd === 'ws_status') {
@@ -2301,20 +2258,6 @@ async function executeTool(tool, args, permissions) {
 // learn-* chats stream back to the page that started them, the rest go to
 // the panel that owns the chat.
 function emitChatEvent(chatId, event, browser) {
-  const ann = annChats.get(chatId);
-  if (ann) {
-    chrome.tabs
-      .sendMessage(ann.tabId, {
-        target: 'annotation',
-        cmd: 'event',
-        annId: ann.annId,
-        event,
-      })
-      .catch((err) => {
-        console.warn('[agentbrowser] annotation event delivery failed', err);
-      });
-    return;
-  }
   if (getService('ai').handleChatEvent(chatId, event)) return;
   if (getService('media').handleChatEvent(chatId, event)) return;
   postToPanel({ type: 'chat_event', chatId, browser, event });

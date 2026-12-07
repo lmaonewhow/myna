@@ -138,11 +138,27 @@ test('service worker consumes translation through the background service registr
   assert.equal(/cmd === 'subtitle_fetch'/.test(sw), false);
   assert.equal(/cmd === 'learn_ask'/.test(sw), false);
   assert.equal(/cmd === 'page_ask'/.test(sw), false);
+  assert.equal(/cmd === 'annotation_comment'/.test(sw), false);
   assert.ok(sw.includes("getService('ai')"));
   assert.ok(sw.includes("getService('media')"));
   assert.ok(sw.includes("getService('notes')"));
   assert.ok(registry.includes('registerService'));
   assert.ok(translation.includes("registerService('translate'"));
+  const routedCommands = [...sw.matchAll(/cmd === '([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(routedCommands)], [
+    'plugin_state',
+    'record_error',
+    'record_result',
+    'record_started',
+    'selection_ask',
+    'selection_auto',
+    'selection_clear',
+    'selection_context_cache',
+    'service_call',
+    'video_ask',
+    'ws_message',
+    'ws_status',
+  ]);
 });
 
 
@@ -171,6 +187,10 @@ test('content scripts invoke background features through service_call', () => {
   assert.equal(pluginBus.includes('cmd: "page_ask"'), false);
   assert.ok(margin.includes('service: "ai"'));
   assert.ok(pluginBus.includes('service: "ai"'));
+  const annotation = readFileSync(path.join(root, 'extension/content/annotation.js'), 'utf8');
+  assert.equal(annotation.includes('cmd: "annotation_comment"'), false);
+  assert.ok(annotation.includes('service: "ai"'));
+  assert.ok(annotation.includes('op: "comment"'));
   const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
   assert.equal(notes.includes('cmd: "note_op"'), false);
   assert.equal(notes.includes('cmd: "notes_state"'), false);

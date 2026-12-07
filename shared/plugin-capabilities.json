@@ -90,6 +90,14 @@
       "description": "Reuse the cached page translation pipeline, bilingual subtitles, transcript extraction, and video download tools."
     },
     {
+      "id": "service.media",
+      "name": "Media download and learning service",
+      "category": "media",
+      "status": "beta",
+      "interface": "chrome.runtime.sendMessage({cmd:\"service_call\",service:\"media\",op,args})",
+      "description": "Download video through the hub, save subtitle/danmaku files, read learning cues, and start summary or danmaku-analysis turns without feature-specific runtime messages."
+    },
+    {
       "id": "host.ai-context",
       "name": "AI context API",
       "category": "ai",

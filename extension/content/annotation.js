@@ -472,14 +472,18 @@ function submitComment(ann, text) {
   }
   sendMessage({
     target: "sw",
-    cmd: "annotation_comment",
-    annId: ann.data.id,
-    text,
-    annotation: {
-      style: ann.data.style,
-      quote: ann.data.quote,
-      comment: ann.data.comment,
-      author: ann.data.author,
+    cmd: "service_call",
+    service: "ai",
+    op: "comment",
+    args: {
+      annId: ann.data.id,
+      text,
+      annotation: {
+        style: ann.data.style,
+        quote: ann.data.quote,
+        comment: ann.data.comment,
+        author: ann.data.author,
+      },
     },
   });
 }
