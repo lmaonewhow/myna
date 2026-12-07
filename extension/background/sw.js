@@ -1431,6 +1431,7 @@ function handleHubMessage(payload) {
     emitChatEvent(payload.chatId, payload.event, payload.browser);
   } else if (payload.type === 'plugins') {
     handlePluginsList(payload);
+    postToPanel(payload);
   } else if (payload.type === 'capabilities') {
     // Relayed verbatim — except in direct mode, where the panel keeps the
     // synthetic adapter its chats actually run through.
@@ -1738,6 +1739,11 @@ chrome.runtime.onConnect.addListener((port) => {
         if (on) postToPanel({ type: 'chat_list', chats: [] });
         else sendToOffscreen({ target: 'offscreen', cmd: 'send', payload: msg });
       });
+    } else if (msg.type === 'plugins_list' || msg.type === 'plugin_set') {
+      direct.enabled().then((on) => {
+        if (on) postToPanel({ type: 'plugins', plugins: [] });
+        else sendToOffscreen({ target: 'offscreen', cmd: 'send', payload: msg });
+      });
     } else if (msg.type === 'chat_resume') {
       // Direct mode keeps no transcripts — resume always reports not-found
       // so the panel falls back to a fresh chat.
@@ -1755,7 +1761,7 @@ chrome.runtime.onConnect.addListener((port) => {
     } else if (msg.type === 'ui_translate') {
       (async () => {
         try {
-          const tabId = await resolveTabId(null);
+          const tabId = await resolveTabId(msg.tabId);
           if (msg.action === 'stop') {
             await translate.stop(tabId);
           } else if (msg.action === 'status') {

@@ -1790,3 +1790,17 @@ Tool-schema discovery rides `capabilities` directly.
   `extraTools`). CLI and remote clients no longer need out-of-band schema
   knowledge to list or describe callable plugin tools. Plugin descriptors
   still carry only names in `plugins[].tools`; schemas live once in `tools`.
+
+## protocol v2.34
+
+Panel-driven plugin controls become explicit and window-safe.
+
+- `plugins_list` and `plugin_set` may be sent through a side-panel port; the
+  service worker relays them to the hub in hub mode. In direct mode the panel
+  receives an empty `plugins` frame because plugins are a hub feature.
+- `plugins` frames are broadcast to every open panel, like `capabilities`, so
+  plugin enabled state cannot diverge between browser windows.
+- `ui_translate` gains optional `tabId`. When present it names the exact tab
+  to start/stop/status translation for; when absent the legacy panel-window
+  resolution remains. This matters for popup-bound panels and multi-window
+  browsers where the focused window is not necessarily the panel's target.

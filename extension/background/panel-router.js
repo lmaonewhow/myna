@@ -15,7 +15,7 @@ export function windowIdFromPortName(name) {
 
 // Types every open panel needs regardless of which window asked: hub status,
 // adapter capabilities, the shared chat history.
-const BROADCAST_TYPES = new Set(['status', 'capabilities', 'chat_list']);
+const BROADCAST_TYPES = new Set(['status', 'capabilities', 'chat_list', 'plugins']);
 
 export function createPanelRouter() {
   const ports = new Map(); // windowId -> Port
