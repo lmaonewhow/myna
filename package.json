@@ -9,7 +9,7 @@
     "dev:extension": "npm run sync:extension-assets && wxt",
     "build:extension": "npm run sync:extension-assets && wxt build",
     "typecheck": "wxt prepare && vue-tsc --noEmit",
-    "test:vue": "vitest run tests/vue",
+    "test:vue": "wxt prepare && vitest run tests/vue",
     "sync:extension-assets": "node scripts/sync-extension-assets.mjs",
     "test:wxt": "npm run build:extension && node --test tests/wxt/*.test.mjs"
   },
