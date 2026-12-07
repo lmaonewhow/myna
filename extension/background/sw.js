@@ -860,7 +860,7 @@ subtitle.wireHub({
 });
 
 // Selection popup's 词典/长难句: one-shot analyze_request (ids "an-"), same
-// settle-map pattern as translate_ask.
+// settle-map pattern as translation service calls.
 const analyzeAsks = new Map();
 let analyzeAskSeq = 0;
 
@@ -1174,10 +1174,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     return true;
   }
-  if (message.cmd === 'translate_ask') {
+  if (message.cmd === 'service_call') {
     const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.text) {
-      sendResponse({ success: false, error: 'no tab' });
+    const serviceId = String(message.service || '');
+    const op = String(message.op || '');
+    if (tabId == null || !serviceId || !op) {
+      sendResponse({ success: false, error: 'bad service_call' });
       return true;
     }
     waitForHubConnected().then((ok) => {
@@ -1185,7 +1187,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ success: false, error: 'hub not connected' });
         return;
       }
-      translateService().ask(tabId, message.text, sendResponse);
+      try {
+        const service = getService(serviceId);
+        const invoke = service.invoke && service.invoke[op];
+        if (typeof invoke !== 'function') {
+          sendResponse({ success: false, error: `unknown service operation: ${serviceId}.${op}` });
+          return;
+        }
+        invoke(tabId, message.args || {}, sendResponse);
+      } catch (err) {
+        console.warn('[agentbrowser] service_call failed', err);
+        sendResponse({ success: false, error: String((err && err.message) || err) });
+      }
     });
     return true;
   }
@@ -1286,16 +1299,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         (err) =>
           sendResponse({ success: false, error: String((err && err.message) || err) })
       );
-      return true;
-    }
-    if (kind === 'cues_translate') {
-      // Bilingual cue rows: relay the content script's text chunk to the
-      // hub translate service; results map tid -> translated text.
-      if (!hubConnected) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return true;
-      }
-      translateService().askBatch(tabId, message.items, sendResponse);
       return true;
     }
     if (!hubConnected) {

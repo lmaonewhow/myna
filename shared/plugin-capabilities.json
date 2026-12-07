@@ -42,6 +42,14 @@
       "description": "Persist enabled state and plugin-owned UI configuration, readable by content-side plugin code."
     },
     {
+      "id": "host.background-services",
+      "name": "Background service invocation",
+      "category": "runtime",
+      "status": "beta",
+      "interface": "chrome.runtime.sendMessage({cmd:\"service_call\",service,op,args})",
+      "description": "Invoke explicit background service operations through one permissioned message route instead of adding feature-specific runtime messages."
+    },
+    {
       "id": "host.store-ui",
       "name": "Plugin store metadata",
       "category": "runtime",

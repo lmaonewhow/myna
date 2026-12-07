@@ -89,8 +89,10 @@ async function translateInput(el) {
   try {
     const response = await chrome.runtime.sendMessage({
       target: "sw",
-      cmd: "translate_ask",
-      text,
+      cmd: "service_call",
+      service: "translate",
+      op: "ask",
+      args: { text },
     });
     if (response && response.success && response.text) {
       replaceInputText(el, String(response.text));
@@ -1260,8 +1262,10 @@ async function handleTranslateClick(e) {
   try {
     const response = await chrome.runtime.sendMessage({
       target: "sw",
-      cmd: "translate_ask",
-      text,
+      cmd: "service_call",
+      service: "translate",
+      op: "ask",
+      args: { text },
     });
     popBusy = "";
     if (response && response.success && response.text) {
@@ -1275,7 +1279,7 @@ async function handleTranslateClick(e) {
     popBusy = "";
     popTranslated = "翻译不可用：扩展未连接";
     renderPop();
-    logWarn("translate_ask send failed", err);
+    logWarn("translate service call failed", err);
   }
 }
 

@@ -1011,9 +1011,10 @@ function translateLearnCues(rows) {
     chrome.runtime
       .sendMessage({
         target: "sw",
-        cmd: "learn_ask",
-        kind: "cues_translate",
-        items: slice.map((r) => r.querySelector(".src").textContent),
+        cmd: "service_call",
+        service: "translate",
+        op: "askBatch",
+        args: { items: slice.map((r) => r.querySelector(".src").textContent) },
       })
       .then((res) => {
         if (res && res.success && res.results) {
@@ -1029,7 +1030,7 @@ function translateLearnCues(rows) {
         }
         step(i + CHUNK);
       })
-      .catch((err) => logWarn("cues_translate failed", err));
+      .catch((err) => logWarn("translate batch service call failed", err));
   };
   step(0);
 }

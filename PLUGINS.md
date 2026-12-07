@@ -84,7 +84,8 @@ the page plugin bus, selection toolbar actions, plugin config, and plugin
 store metadata. Current stable reusable services are margin cards, local
 notes, page marks, and translation/transcript pipelines. Planned host APIs
 cover plugin storage, tab control, page automation, browser inspection,
-consent, and media capture. Lifecycle events are beta through
+consent, and media capture. Background service invocation is beta through the uniform
+`service_call` runtime route. Lifecycle events are beta through
 `window.__abPlugins.onPluginState/pluginState`; plugins still need to implement
 their own DOM cleanup when disabled. Content plugins should subscribe instead
 of treating the first `plugin_state` answer as permanent:

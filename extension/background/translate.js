@@ -40,7 +40,12 @@ function settleLater(map, reqId, sendResponse, timeoutMs) {
 
 // One-shot selection translation, owned by the translation service rather
 // than the service-worker router. Replies are consumed in onResult below.
-export function ask(tabId, text, sendResponse) {
+export function ask(tabId, args, sendResponse) {
+  const text = args && args.text;
+  if (!text) {
+    sendResponse({ success: false, error: 'missing text' });
+    return;
+  }
   if (!hubSend) {
     sendResponse({ success: false, error: 'translation service is not connected' });
     return;
@@ -57,8 +62,8 @@ export function ask(tabId, text, sendResponse) {
 
 // Small batch translation used by the video learning panel. Result keeps the
 // tid map intact instead of collapsing to one string.
-export function askBatch(tabId, texts, sendResponse) {
-  const items = Array.isArray(texts) ? texts.slice(0, 64) : [];
+export function askBatch(tabId, args, sendResponse) {
+  const items = Array.isArray(args && args.items) ? args.items.slice(0, 64) : [];
   if (!items.length) {
     sendResponse({ success: false, error: 'no items' });
     return;

@@ -129,6 +129,21 @@ test('service worker consumes translation through the background service registr
   assert.equal(/import \* as translate from ['"]\.\/translate\.js['"]/.test(sw), false);
   assert.equal(/translate\.(?:start|stop|status|translatePara|onResult|wireHub|ask|askBatch)/.test(sw), false);
   assert.ok(sw.includes("getService('translate')"));
+  assert.ok(sw.includes("cmd === 'service_call'"));
+  assert.equal(/cmd === 'translate_ask'/.test(sw), false);
   assert.ok(registry.includes('registerService'));
   assert.ok(translation.includes("registerService('translate'"));
+});
+
+
+test('content scripts invoke background features through service_call', () => {
+  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js']) {
+    const source = readFileSync(path.join(root, rel), 'utf8');
+    assert.equal(source.includes('cmd: "translate_ask"'), false, rel);
+    assert.equal(source.includes('kind: "cues_translate"'), false, rel);
+  }
+  const selection = readFileSync(path.join(root, 'extension/content/selection.js'), 'utf8');
+  const videoAsk = readFileSync(path.join(root, 'extension/content/video-ask.js'), 'utf8');
+  assert.ok(selection.includes('service: "translate"'));
+  assert.ok(videoAsk.includes('op: "askBatch"'));
 });
