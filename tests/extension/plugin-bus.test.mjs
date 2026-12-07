@@ -185,9 +185,11 @@ test('host AI ask API starts page-scoped chat and fans events to the requesting 
   });
   assert.equal(response.success, true);
   assert.equal(response.chatId, 'pg-1-1');
-  assert.equal(runtimeMessages[0].cmd, 'page_ask');
-  assert.equal(runtimeMessages[0].text, 'summarize this page');
-  assert.deepEqual(runtimeMessages[0].selection, { text: 'selected words' });
+  assert.equal(runtimeMessages[0].cmd, 'service_call');
+  assert.equal(runtimeMessages[0].service, 'ai');
+  assert.equal(runtimeMessages[0].op, 'ask');
+  assert.equal(runtimeMessages[0].args.text, 'summarize this page');
+  assert.deepEqual(runtimeMessages[0].args.selection, { text: 'selected words' });
 
   const pageAskListener = messageListeners[1];
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'hello' } });

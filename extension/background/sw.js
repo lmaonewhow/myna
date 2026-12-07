@@ -14,6 +14,7 @@ import { getService, listServices } from './plugin-services.js';
 import './translation-service.js';
 import './notes-service.js';
 import './media-service.js';
+import './ai-service.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
@@ -625,9 +626,6 @@ const annChats = new Map(); // chatId -> { tabId, annId }
 // stream back to the page dialog, same pattern as annChats.
 // Page-ask chats (v2.25): pg-<tabId>-<n> streams back to the tab's margin
 // cards instead of the side panel — same prefix route as ann-/learn-.
-const pgChats = new Map(); // chatId -> {tabId}
-let pgSeq = 0;
-
 // --- tab recording (v2.7) ---------------------------------------------------
 // recordings: tabId -> { startedAt, markers: [{t,x,y,kind}] }. Markers are
 // pushed by coordinate-bearing tool dispatchers, so a zoom/pan edit track can
@@ -706,9 +704,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     if (ann.tabId === tabId) annChats.delete(chatId);
   }
   getService('media').onTabRemoved(tabId);
-  for (const [chatId, pg] of pgChats) {
-    if (pg.tabId === tabId) pgChats.delete(chatId);
-  }
+  getService('ai').onTabRemoved(tabId);
   recordings.delete(tabId);
 });
 
@@ -861,6 +857,10 @@ getService('media').wireHub({
   startChat: (payload) => dispatchChat(payload),
   getAdapter: () => lastPanelAdapter,
   getHubHttpBase: () => hubHttpBase,
+});
+getService('ai').wireCore({
+  startChat: (payload) => dispatchChat(payload),
+  getAdapter: () => lastPanelAdapter,
 });
 subtitle.wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
@@ -1152,39 +1152,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (ok) => sendResponse({ success: ok }),
       () => sendResponse({ success: false })
     );
-    return true;
-  }
-  if (message.cmd === 'page_ask') {
-    // In-page ask (v2.25): the margin host (or any page plugin) starts a
-    // chat whose events stream back to the tab as {target:'page-ask'}
-    // instead of opening the side panel.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.text) {
-      sendResponse({ success: false, error: 'missing tabId/text' });
-      return true;
-    }
-    // Follow-up turns reuse the same pg- chatId so the card's thread
-    // continues in the hub; only fresh asks mint a new id.
-    let chatId = String(message.chatId || "");
-    if (!/^pg-\d+-\d+$/.test(chatId) || (pgChats.get(chatId) || {}).tabId !== tabId) {
-      chatId = `pg-${tabId}-${++pgSeq}`;
-      pgChats.set(chatId, { tabId });
-    }
-    dispatchChat({
-      type: 'chat',
-      chatId,
-      text: String(message.text),
-      adapter: message.adapter || lastPanelAdapter || undefined,
-      context: {
-        currentTab: {
-          tabId,
-          url: (sender.tab && sender.tab.url) || '',
-          title: (sender.tab && sender.tab.title) || '',
-        },
-        selection: message.selection || undefined,
-      },
-    });
-    sendResponse({ success: true, chatId });
     return true;
   }
   if (message.cmd === 'annotation_comment') {
@@ -2348,20 +2315,7 @@ function emitChatEvent(chatId, event, browser) {
       });
     return;
   }
-  const pg = pgChats.get(chatId);
-  if (pg) {
-    chrome.tabs
-      .sendMessage(pg.tabId, {
-        target: 'page-ask',
-        cmd: 'event',
-        chatId,
-        event,
-      }, { frameId: 0 })
-      .catch((err) => {
-        console.warn('[agentbrowser] page-ask event delivery failed', err);
-      });
-    return;
-  }
+  if (getService('ai').handleChatEvent(chatId, event)) return;
   if (getService('media').handleChatEvent(chatId, event)) return;
   postToPanel({ type: 'chat_event', chatId, browser, event });
 }

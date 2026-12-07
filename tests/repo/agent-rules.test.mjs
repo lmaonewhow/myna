@@ -137,6 +137,8 @@ test('service worker consumes translation through the background service registr
   assert.equal(/cmd === 'video_download'/.test(sw), false);
   assert.equal(/cmd === 'subtitle_fetch'/.test(sw), false);
   assert.equal(/cmd === 'learn_ask'/.test(sw), false);
+  assert.equal(/cmd === 'page_ask'/.test(sw), false);
+  assert.ok(sw.includes("getService('ai')"));
   assert.ok(sw.includes("getService('media')"));
   assert.ok(sw.includes("getService('notes')"));
   assert.ok(registry.includes('registerService'));
@@ -154,6 +156,7 @@ test('content scripts invoke background features through service_call', () => {
     assert.equal(source.includes('cmd: "video_download"'), false, rel);
     assert.equal(source.includes('cmd: "subtitle_fetch"'), false, rel);
     assert.equal(source.includes('cmd: "learn_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "page_ask"'), false, rel);
   }
   const selection = readFileSync(path.join(root, 'extension/content/selection.js'), 'utf8');
   const videoAsk = readFileSync(path.join(root, 'extension/content/video-ask.js'), 'utf8');
@@ -162,6 +165,12 @@ test('content scripts invoke background features through service_call', () => {
   assert.ok(videoAsk.includes('op: "askBatch"'));
   assert.ok(videoAsk.includes('service: "media"'));
   assert.ok(videoAsk.includes('learnAnalyze'));
+  const margin = readFileSync(path.join(root, 'extension/content/margin.js'), 'utf8');
+  const pluginBus = readFileSync(path.join(root, 'extension/content/plugin-bus.js'), 'utf8');
+  assert.equal(margin.includes('cmd: "page_ask"'), false);
+  assert.equal(pluginBus.includes('cmd: "page_ask"'), false);
+  assert.ok(margin.includes('service: "ai"'));
+  assert.ok(pluginBus.includes('service: "ai"'));
   const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
   assert.equal(notes.includes('cmd: "note_op"'), false);
   assert.equal(notes.includes('cmd: "notes_state"'), false);

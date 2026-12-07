@@ -27,7 +27,7 @@
 //
 // Host AI APIs (v2.35): `context()` gives a plugin the page identity,
 // selection, and viewport in one consistent shape; `ai.ask/askText` starts
-// a page-scoped Myna turn through the same page_ask channel the margin host
+// a page-scoped Myna turn through the same page-scoped AI service the margin host
 // uses. Both are beta host surfaces — plugins may use them, but the shape
 // can still evolve before they are marked stable.
 
@@ -86,14 +86,18 @@
     try {
       request = chrome.runtime.sendMessage({
         target: "sw",
-        cmd: "page_ask",
-        chatId: opts.chatId || undefined,
-        text: prompt,
-        selection: opts.selection || undefined,
-        adapter: opts.adapter || undefined,
+        cmd: "service_call",
+        service: "ai",
+        op: "ask",
+        args: {
+          chatId: opts.chatId || undefined,
+          text: prompt,
+          selection: opts.selection || undefined,
+          adapter: opts.adapter || undefined,
+        },
       });
     } catch (err) {
-      logWarn("page_ask send failed", err);
+      logWarn("ai ask service call failed", err);
       return Promise.resolve({ success: false, error: String((err && err.message) || err) });
     }
     return Promise.resolve(request).then(
@@ -101,10 +105,10 @@
         if (response && response.success && response.chatId) {
           rememberAiListener(response.chatId, opts.onEvent);
         }
-        return response || { success: false, error: "page_ask returned no response" };
+        return response || { success: false, error: "ai ask returned no response" };
       },
       (err) => {
-        logWarn("page_ask send failed", err);
+        logWarn("ai ask service call failed", err);
         return { success: false, error: String((err && err.message) || err) };
       }
     );
@@ -120,7 +124,7 @@
           if (eventChatId && !chatId) chatId = String(eventChatId);
           if (event && event.kind === "token") output += String(event.text || "");
           if (event && event.kind === "done") resolve({ ok: true, chatId, text: output });
-          if (event && event.kind === "error") resolve({ ok: false, chatId, error: String(event.message || "page_ask failed") });
+          if (event && event.kind === "error") resolve({ ok: false, chatId, error: String(event.message || "ai ask failed") });
           if (typeof opts.onEvent === "function") opts.onEvent(event, eventChatId);
         },
       }).then((response) => {
@@ -128,7 +132,7 @@
           chatId = String(response.chatId);
           return;
         }
-        resolve({ ok: false, error: String((response && response.error) || "page_ask failed") });
+        resolve({ ok: false, error: String((response && response.error) || "ai ask failed") });
       });
     });
   }
