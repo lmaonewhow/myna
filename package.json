@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "node --test \"tests/repo/*.test.mjs\"",
-    "test": "npm run lint && node --test \"tests/extension/*.test.mjs\" && npm --prefix server test",
+    "lint": "node --test tests/repo/*.test.mjs",
+    "test": "npm run lint && node --test tests/extension/*.test.mjs && npm --prefix server test",
     "test:e2e": "npm --prefix server run test:e2e"
   },
   "engines": {
