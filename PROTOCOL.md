@@ -1780,3 +1780,13 @@ user-managed surfaces.
   v2.31 overlap advisory): `"tab N lives in a \"popup\" window … — a
   user-managed surface; confirm before navigating or restructuring it"`.
   Read-only tools never trigger it; it fires once per agent+tab.
+
+## protocol v2.33
+
+Tool-schema discovery rides `capabilities` directly.
+
+- `capabilities` gains `tools`: the same effective schema table adapters see
+  (core tools minus disabled-plugin `exposeTools`, plus enabled plugins'
+  `extraTools`). CLI and remote clients no longer need out-of-band schema
+  knowledge to list or describe callable plugin tools. Plugin descriptors
+  still carry only names in `plugins[].tools`; schemas live once in `tools`.
