@@ -46,4 +46,27 @@ describe('chat reducer', () => {
       text: 'hello',
     });
   });
+
+  it('includes current-tab context when provided', () => {
+    const context = {
+      currentTab: { tabId: 7, url: 'https://example.com', title: 'Example' },
+      tabs: [],
+    };
+    expect(buildChatMessage('c1', 'hello', context)).toEqual({
+      type: 'chat',
+      chatId: 'c1',
+      text: 'hello',
+      context,
+    });
+  });
+
+  it('includes attachments when provided', () => {
+    const attachments = [{ name: 'a.txt', mimeType: 'text/plain', base64: 'aGk=' }];
+    expect(buildChatMessage('c1', 'hello', undefined, attachments)).toEqual({
+      type: 'chat',
+      chatId: 'c1',
+      text: 'hello',
+      attachments,
+    });
+  });
 });

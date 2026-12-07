@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOLS } from '../../server/hub/tools.mjs';
@@ -8,6 +8,7 @@ import { TOOLS } from '../../server/hub/tools.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === '.git') continue;
     const file = path.join(dir, name);
@@ -54,7 +55,7 @@ function lineOf(source, index) {
 }
 
 test('production JavaScript and TypeScript have no empty catch blocks', () => {
-  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared')]
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared'), path.join(root, 'components'), path.join(root, 'composables'), path.join(root, 'lib')]
     .flatMap((dir) => walk(dir))
     .filter((file) => /\.(?:js|mjs|ts)$/.test(file));
   const failures = [];
@@ -106,7 +107,7 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['server/plugins/margin/plugin.json', 6],
     ['server/plugins/notes/plugin.json', 5],
   ]);
-  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared')]
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared'), path.join(root, 'components'), path.join(root, 'composables'), path.join(root, 'lib')]
     .flatMap((dir) => walk(dir))
     .filter((file) => /\.(?:js|mjs|ts|css|html|json|vue)$/.test(file));
   const failures = [];

@@ -141,6 +141,33 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
   }
 }
 
-export function buildChatMessage(chatId: string, text: string) {
-  return { type: 'chat', chatId, text };
+export interface ChatWireContext {
+  currentTab: {
+    tabId: number;
+    url: string;
+    title: string;
+  };
+  tabs: Array<{
+    tabId: number;
+    url: string;
+    title: string;
+  }>;
+}
+
+export interface ChatWireAttachment {
+  name: string;
+  mimeType: string;
+  base64: string;
+}
+
+export function buildChatMessage(
+  chatId: string,
+  text: string,
+  context?: ChatWireContext,
+  attachments?: ChatWireAttachment[],
+) {
+  const message: Record<string, unknown> = { type: 'chat', chatId, text };
+  if (context) message.context = context;
+  if (attachments?.length) message.attachments = attachments;
+  return message;
 }

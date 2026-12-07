@@ -10,6 +10,10 @@
     "entrypoints/**/*.ts",
     "entrypoints/**/*.vue",
     "shared/**/*.ts",
+    "components/**/*.ts",
+    "components/**/*.vue",
+    "composables/**/*.ts",
+    "lib/**/*.ts",
     "wxt.config.ts"
   ]
 }
