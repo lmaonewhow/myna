@@ -428,6 +428,8 @@ test('capabilities carries the command registry and the lane field survives the 
 
   assert.ok(Array.isArray(caps.adapters) && caps.adapters.length > 0);
   assert.ok(Array.isArray(caps.commands), 'capabilities.commands present');
+  assert.ok(Array.isArray(caps.tools), 'capabilities.tools present');
+  assert.ok(caps.tools.some((tool) => tool.name === 'tabs_list' && tool.args), 'core tool schema present');
   const { COMMANDS } = await import('../../server/hub/commands.mjs');
   assert.deepEqual(caps.commands, JSON.parse(JSON.stringify(COMMANDS)));
   for (const cmd of caps.commands) {

@@ -1656,3 +1656,13 @@ manifest and user-overridable — override, not migration.
 - `plugin_state` response gains `ui`: content asks
   `{cmd:'plugin_state', id}` → `{enabled, ui}` and applies the palette it
   finds — shipped literals stay only as the no-hub fallback.
+
+## protocol v2.28
+
+Tool-schema discovery rides `capabilities` directly.
+
+- `capabilities` gains `tools`: the same effective schema table adapters see
+  (core tools minus disabled-plugin `exposeTools`, plus enabled plugins'
+  `extraTools`). CLI and remote clients no longer need out-of-band schema
+  knowledge to list or describe callable plugin tools. Plugin descriptors
+  still carry only names in `plugins[].tools`; schemas live once in `tools`.

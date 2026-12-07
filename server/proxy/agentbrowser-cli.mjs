@@ -50,10 +50,14 @@ export function parseArgs(argv) {
   return { opts, positional };
 }
 
-function describeTool(name) {
-  const t = TOOLS.find((x) => x.name === name);
+function describeTool(name, table = new Map(TOOLS.map((t) => [t.name, t]))) {
+  const t = table.get(name);
   if (!t) return null;
-  return `${t.name}\n  ${t.description}\n  args: ${JSON.stringify(t.args.properties || {}, null, 2)}\n  required: ${JSON.stringify(t.args.required || [])}`;
+  return `${t.name}\n  ${t.description || 'No description provided.'}\n  args: ${JSON.stringify((t.args && t.args.properties) || {}, null, 2)}\n  required: ${JSON.stringify((t.args && t.args.required) || [])}`;
+}
+
+function printToolList(table) {
+  for (const t of table.values()) console.log(`${t.name} — ${String(t.description || '').split('.')[0]}.`);
 }
 
 export function toolNamesWithPlugins(caps) {
@@ -69,17 +73,35 @@ export function toolNamesWithPlugins(caps) {
   return names;
 }
 
-async function knownToolNames(client, timeoutMs, cache) {
-  if (cache.current) return cache.current;
-  cache.current = (async () => {
-    try {
-      return toolNamesWithPlugins(await client.capabilities(timeoutMs));
-    } catch (err) {
-      console.warn('[agentbrowser-cli] capability probe failed; core tool table only:', String((err && err.message) || err));
-      return new Set(TOOLS.map((t) => t.name));
-    }
-  })();
-  return cache.current;
+
+export function availableTools(caps) {
+  if (caps && Array.isArray(caps.tools)) {
+    return new Map(caps.tools
+      .filter((t) => t && typeof t === 'object' && t.name)
+      .map((t) => [String(t.name), t]));
+  }
+  const out = new Map();
+  for (const name of toolNamesWithPlugins(caps)) {
+    out.set(name, TOOLS.find((t) => t.name === name) || {
+      name,
+      description: 'Plugin tool; schema unavailable from this hub.',
+      args: { properties: {}, required: [] },
+    });
+  }
+  return out;
+}
+
+async function probeTools(client, timeoutMs) {
+  try {
+    return availableTools(await client.capabilities(timeoutMs));
+  } catch (err) {
+    console.warn('[agentbrowser-cli] capability probe failed; core tool table only:', String((err && err.message) || err));
+    return new Map(TOOLS.map((t) => [t.name, t]));
+  }
+}
+
+async function knownToolNames(client, timeoutMs) {
+  return new Set((await probeTools(client, timeoutMs)).keys());
 }
 
 function printAdapters(caps) {
@@ -108,7 +130,6 @@ Results print as JSON on stdout; failures print {"ok":false,"error":...} and the
 
 async function runSession(opts) {
   const client = createHubClient(opts.hub);
-  const toolCache = { current: null };
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stderr,
@@ -141,7 +162,7 @@ async function runSession(opts) {
           return;
         }
         if (trimmed === 'tools') {
-          for (const t of TOOLS) console.log(`${t.name} — ${t.description.split('.')[0]}.`);
+          printToolList(await probeTools(client, opts.timeout));
           return;
         }
         if (trimmed === 'backends') {
@@ -154,7 +175,7 @@ async function runSession(opts) {
         }
         const parsed = parseCommand(trimmed);
         if (!parsed) return;
-        if (!(await knownToolNames(client, parsed.flags.timeout || opts.timeout, toolCache)).has(parsed.tool)) {
+        if (!(await knownToolNames(client, parsed.flags.timeout || opts.timeout)).has(parsed.tool)) {
           console.log(JSON.stringify({ ok: false, error: `unknown tool: ${parsed.tool} (run "tools")` }));
           return;
         }
@@ -205,7 +226,9 @@ async function main() {
 
   if (!toolName || opts.help) {
     if (toolName && opts.help) {
-      const desc = describeTool(toolName);
+      const client = createHubClient(opts.hub);
+      const desc = describeTool(toolName, await probeTools(client, opts.timeout));
+      client.close();
       if (desc) {
         console.log(desc);
         process.exit(0);
@@ -214,7 +237,9 @@ async function main() {
     usage(toolName ? 0 : 1);
   }
   if (toolName === 'tools') {
-    for (const t of TOOLS) console.log(`${t.name} — ${t.description.split('.')[0]}.`);
+    const client = createHubClient(opts.hub);
+    printToolList(await probeTools(client, opts.timeout));
+    client.close();
     process.exit(0);
   }
   if (toolName === 'backends') {
@@ -244,7 +269,7 @@ async function main() {
   }
 
   const client = createHubClient(opts.hub);
-  if (!(await knownToolNames(client, opts.timeout, { current: null })).has(toolName)) {
+  if (!(await knownToolNames(client, opts.timeout)).has(toolName)) {
     client.close();
     console.error(`unknown tool: ${toolName} (run "agentbrowser tools")`);
     process.exit(2);

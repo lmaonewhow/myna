@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs, toolNamesWithPlugins } from '../../server/proxy/agentbrowser-cli.mjs';
+import { availableTools, parseArgs, toolNamesWithPlugins } from '../../server/proxy/agentbrowser-cli.mjs';
 import { createHubClient, parseCommand, pickBase64, saveBase64, splitLine } from '../../server/proxy/cli-lib.mjs';
 
 // 1x1 transparent PNG
@@ -84,6 +84,17 @@ test('toolNamesWithPlugins: enabled plugin tools pass the CLI name gate, disable
   assert.ok(names.has('page_reader'));
   assert.ok(!names.has('hidden_tool'));
   assert.ok(!names.has('page_translate'), 'disabled plugin hides its exposed core tools');
+});
+
+test('availableTools: capabilities.tools carries plugin schemas for listing and help', () => {
+  const table = availableTools({
+    tools: [
+      { name: 'tabs_list', description: 'List tabs.', args: { properties: {}, required: [] } },
+      { name: 'page_reader', description: 'Read a page.', args: { properties: { action: { type: 'string' } }, required: ['action'] } },
+    ],
+  });
+  assert.equal(table.get('page_reader').args.required[0], 'action');
+  assert.ok(table.has('tabs_list'));
 });
 
 test('parseCommand: splits tool, per-line flags, and joined JSON args', () => {

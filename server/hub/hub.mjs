@@ -36,7 +36,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.AGENTCHAT_PORT) || 9010;
 // Latest wire version — must match the last "## protocol vX.Y" in PROTOCOL.md.
-const PROTOCOL_VERSION = "2.27";
+const PROTOCOL_VERSION = "2.28";
 const TOOL_TIMEOUT_MS = 60000;
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -1341,6 +1341,7 @@ async function buildCapabilities() {
     type: "capabilities",
     adapters: collapseFamilies(adapters),
     commands: COMMANDS,
+    tools: effectiveTools(config),
     // Every browser holding a live extension connection (v2.13). The panel
     // shows the list; agents get it in detail through browsers_list.
     browsers: [...extensions.values()].map((e) => ({
