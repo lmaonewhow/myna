@@ -38,6 +38,8 @@
   const pageTools = new Map(); // tool name -> fn(args)
   const actions = []; // {plugin, id, icon, label, run, kind, colors, get, set}
   const aiListeners = new Map(); // pg chatId -> event handler
+  const pluginStates = new Map(); // plugin id -> latest lifecycle state
+  const pluginStateListeners = new Map(); // plugin id -> Set<handler>
   let toolbarCfg = null; // pluginToolbar map (null = not loaded yet → all on)
 
   function toolbarEnabled(id) {
@@ -140,6 +142,9 @@
     provide(ns, api) {
       services.set(String(ns), api || {});
     },
+    unprovide(ns) {
+      services.delete(String(ns));
+    },
     has(ns) {
       return services.has(String(ns));
     },
@@ -159,6 +164,9 @@
     registerPageTool(name, fn) {
       if (!name || typeof fn !== "function") return;
       pageTools.set(String(name), fn);
+    },
+    unregisterPageTool(name) {
+      pageTools.delete(String(name));
     },
     callPageTool(name, args) {
       const fn = pageTools.get(String(name));
@@ -193,6 +201,33 @@
       return actions.slice();
     },
     toolbarEnabled,
+    // Lifecycle registry: content plugins subscribe to hub-side enabled/ui
+    // changes without waiting for a page reload. The service worker broadcasts
+    // plugin-lifecycle frames when capabilities/plugins rows change.
+    pluginState(id) {
+      return pluginStates.get(String(id)) || null;
+    },
+    onPluginState(id, handler) {
+      const key = String(id);
+      if (!key || typeof handler !== "function") return () => {};
+      let set = pluginStateListeners.get(key);
+      if (!set) {
+        set = new Set();
+        pluginStateListeners.set(key, set);
+      }
+      set.add(handler);
+      const current = pluginStates.get(key);
+      if (current) {
+        queueMicrotask(() => {
+          try {
+            handler(current);
+          } catch (err) {
+            logWarn(`plugin lifecycle listener ${key} failed`, err);
+          }
+        });
+      }
+      return () => set.delete(handler);
+    },
     // Config store: {actionId: false} hides that slot. Read once, then kept
     // live via storage.onChanged (the context-menu checkboxes write the map).
     async loadToolbarConfig() {
@@ -216,6 +251,31 @@
     window.__abPlugins.loadToolbarConfig();
   } catch (err) {
     logWarn("pluginToolbar listener failed", err);
+  }
+
+  try {
+    chrome.runtime.onMessage.addListener((message) => {
+      if (!message || message.target !== "plugin-lifecycle" || message.cmd !== "state") return;
+      const id = String(message.id || "");
+      if (!id) return;
+      const state = {
+        id,
+        enabled: message.enabled === true,
+        ui: message.ui && typeof message.ui === "object" ? message.ui : {},
+      };
+      pluginStates.set(id, state);
+      const listeners = pluginStateListeners.get(id);
+      if (!listeners) return;
+      for (const listener of [...listeners]) {
+        try {
+          listener(state);
+        } catch (err) {
+          logWarn(`plugin lifecycle listener ${id} failed`, err);
+        }
+      }
+    });
+  } catch (err) {
+    logWarn("plugin lifecycle listener failed", err);
   }
 
   // AI event fanout: page_ask events are broadcast to the tab once; the bus

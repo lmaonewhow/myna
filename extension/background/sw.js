@@ -932,8 +932,70 @@ function pluginStateResponse(id, sendResponse) {
   });
 }
 
+const pluginRuntimeStates = new Map(); // plugin id -> last lifecycle state broadcast to tabs
+let pluginRuntimeInitialized = false;
+
+function deliverPluginState(tabId, state) {
+  chrome.tabs.sendMessage(tabId, {
+    target: 'plugin-lifecycle',
+    cmd: 'state',
+    id: state.id,
+    enabled: state.enabled,
+    ui: state.ui || {},
+  }).catch((err) => {
+    const text = String((err && err.message) || err);
+    if (!/Receiving end does not exist|Could not establish connection/i.test(text)) {
+      console.warn('[agentbrowser] plugin lifecycle delivery failed', err);
+    }
+  });
+}
+
+async function broadcastPluginState(state) {
+  let tabs;
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch (err) {
+    console.warn('[agentbrowser] plugin lifecycle tab query failed', err);
+    return;
+  }
+  for (const tab of tabs) {
+    if (tab && tab.id != null) deliverPluginState(tab.id, state);
+  }
+}
+
+function syncPluginRuntimeStates(rows) {
+  const next = new Map();
+  for (const raw of Array.isArray(rows) ? rows : []) {
+    if (!raw || typeof raw.id !== 'string' || !raw.id) continue;
+    next.set(raw.id, {
+      id: raw.id,
+      enabled: raw.enabled === true,
+      ui: raw.ui && typeof raw.ui === 'object' ? raw.ui : {},
+    });
+  }
+  const changes = [];
+  if (!pluginRuntimeInitialized) {
+    changes.push(...next.values());
+  } else {
+    for (const state of next.values()) {
+      const prev = pluginRuntimeStates.get(state.id);
+      if (!prev || prev.enabled !== state.enabled || JSON.stringify(prev.ui) !== JSON.stringify(state.ui)) {
+        changes.push(state);
+      }
+    }
+    for (const id of pluginRuntimeStates.keys()) {
+      if (!next.has(id)) changes.push({ id, enabled: false, ui: {} });
+    }
+  }
+  pluginRuntimeStates.clear();
+  for (const state of next.values()) pluginRuntimeStates.set(state.id, state);
+  pluginRuntimeInitialized = true;
+  for (const state of changes) void broadcastPluginState(state);
+}
+
 function handlePluginsList(payload) {
   const list = Array.isArray(payload.plugins) ? payload.plugins : [];
+  syncPluginRuntimeStates(list);
   // Merge into the capabilities view so later queries answer immediately.
   lastCapabilities = { ...(lastCapabilities || {}), plugins: list };
   if (pluginStateTimer) {
@@ -1436,6 +1498,7 @@ function handleHubMessage(payload) {
     // Relayed verbatim — except in direct mode, where the panel keeps the
     // synthetic adapter its chats actually run through.
     lastCapabilities = payload;
+    syncPluginRuntimeStates(payload.plugins);
     direct.enabled().then((on) => {
       if (!on) postToPanel(payload);
     });

@@ -838,9 +838,10 @@
     }
   }
 
-  checkEnabled().then((on) => {
-    enabled = on;
-    if (!enabled) return;
+  let registered = false;
+
+  function registerPlugin() {
+    if (registered) return;
     const P = bus();
     if (!P) return;
     P.provide("margin", {
@@ -862,5 +863,49 @@
       cards: () => cards.size,
     });
     P.registerPageTool("page_reader", pageReader);
-  });
+    registered = true;
+  }
+
+  function teardownPlugin() {
+    if (readerMain || hiddenEls.length || readerStyle) exitReader();
+    for (const id of [...cards.keys()]) close(id);
+    if (host) {
+      host.remove();
+      host = null;
+    }
+    root = null;
+    rail = null;
+    box = null;
+    countEl = null;
+    stripEl = null;
+    linksSvg = null;
+    activeId = null;
+    chatCards.clear();
+    mode = "compat";
+  }
+
+  function unregisterPlugin() {
+    const P = bus();
+    if (P) {
+      P.unprovide("margin");
+      P.unregisterPageTool("page_reader");
+    }
+    registered = false;
+    teardownPlugin();
+  }
+
+  function applyPluginState(state) {
+    if (state && state.ui && state.ui.palette) {
+      for (const k of Object.keys(state.ui.palette)) MARK_HUES[k] = String(state.ui.palette[k]);
+    }
+    enabled = !!(state && state.enabled);
+    if (enabled) registerPlugin();
+    else unregisterPlugin();
+  }
+
+  checkEnabled().then((on) => applyPluginState({ enabled: on }));
+  const P = bus();
+  if (P && typeof P.onPluginState === "function") {
+    P.onPluginState("margin", applyPluginState);
+  }
 })();

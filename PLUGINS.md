@@ -83,8 +83,19 @@ Current stable host extension points are manifest prompt/tool registration,
 the page plugin bus, selection toolbar actions, plugin config, and plugin
 store metadata. Current stable reusable services are margin cards, local
 notes, page marks, and translation/transcript pipelines. Planned host APIs
-cover plugin storage, lifecycle events, tab control, page automation,
-browser inspection, consent, and media capture.
+cover plugin storage, tab control, page automation, browser inspection,
+consent, and media capture. Lifecycle events are beta through
+`window.__abPlugins.onPluginState/pluginState`; plugins still need to implement
+their own DOM cleanup when disabled. Content plugins should subscribe instead
+of treating the first `plugin_state` answer as permanent:
+
+```js
+window.__abPlugins.onPluginState("my-plugin", ({ enabled, ui }) => {
+  if (enabled) registerMyPlugin(ui);
+  else unregisterMyPlugin();
+});
+```
+
 
 AI context/actions are beta host APIs on `window.__abPlugins`:
 `context()` returns page identity/selection/viewport, while

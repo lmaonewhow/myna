@@ -55,6 +55,6 @@ describe('plugin capability registry', () => {
     expect(PLUGIN_CAPABILITY_REGISTRY.length).toBeGreaterThan(10);
     expect(PLUGIN_CAPABILITY_REGISTRY.some((capability) => capability.id === 'host.agent-tools' && capability.status === 'stable')).toBe(true);
     expect(PLUGIN_CAPABILITY_REGISTRY.some((capability) => capability.id === 'host.ai-actions' && capability.status === 'beta')).toBe(true);
-    expect(PLUGIN_CAPABILITY_REGISTRY.some((capability) => capability.id === 'host.lifecycle' && capability.status === 'planned')).toBe(true);
+    expect(PLUGIN_CAPABILITY_REGISTRY.some((capability) => capability.id === 'host.lifecycle' && capability.status === 'beta')).toBe(true);
   });
 });

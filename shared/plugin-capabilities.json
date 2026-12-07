@@ -109,9 +109,9 @@
       "id": "host.lifecycle",
       "name": "Plugin lifecycle events",
       "category": "runtime",
-      "status": "planned",
-      "interface": "myna.plugins.onEnable/onDisable/onTabNavigate (planned)",
-      "description": "Dynamic activation and cleanup so page plugins do not require a manual reload after being enabled."
+      "status": "beta",
+      "interface": "window.__abPlugins.onPluginState/pluginState",
+      "description": "Dynamic activation and cleanup notifications for page plugins when hub-side enabled state or plugin UI config changes."
     },
     {
       "id": "host.browser-tabs",

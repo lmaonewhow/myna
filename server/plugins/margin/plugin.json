@@ -47,6 +47,7 @@
       "host.prompt",
       "host.agent-tools",
       "host.page-bus",
+      "host.lifecycle",
       "host.config"
     ],
     "provides": [

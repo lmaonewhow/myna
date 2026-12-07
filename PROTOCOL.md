@@ -1828,3 +1828,9 @@ developer-facing API surface.
   and `window.__abPlugins.ai.ask/askText` uses the existing `page_ask`
   channel to start a page-scoped Myna turn without opening or hijacking the
   side-panel chat.
+
+## protocol v2.36
+
+- Content-side plugin lifecycle events: when `capabilities` or `plugins` rows change, the service worker compares plugin `enabled`/`ui` state and broadcasts `{target:"plugin-lifecycle",cmd:"state",id,enabled,ui}` to tabs.
+- The content plugin bus exposes `pluginState(id)` and `onPluginState(id, handler)`; handlers receive the latest lifecycle state and may register/unregister page services without requiring a reload.
+- The bus service registry now supports explicit teardown through `unprovide(namespace)` and `unregisterPageTool(name)`. `margin` and `notes` use the lifecycle channel for dynamic activation/deactivation; notes leaves already-painted user marks in place as page data while removing its controls/services when disabled.

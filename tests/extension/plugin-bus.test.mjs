@@ -134,6 +134,24 @@ test('input-kind toolbar actions pass through registration like buttons', () => 
   assert.equal(a.plugin, 'ask');
 });
 
+test('plugin lifecycle states fan out and providers/page tools can unregister', async () => {
+  const { bus, messageListeners } = load();
+  const seen = [];
+  bus.onPluginState('margin', (state) => seen.push(state));
+  bus.provide('margin', { mount: () => 1 });
+  bus.registerPageTool('page_reader', () => ({ mode: 'compat' }));
+  const lifecycleListener = messageListeners[0];
+  lifecycleListener({ target: 'plugin-lifecycle', cmd: 'state', id: 'margin', enabled: true, ui: { density: 'compact' } });
+  assert.deepEqual(seen, [{ id: 'margin', enabled: true, ui: { density: 'compact' } }]);
+  assert.deepEqual(bus.pluginState('margin'), { id: 'margin', enabled: true, ui: { density: 'compact' } });
+  assert.equal(bus.has('margin'), true);
+  assert.deepEqual(await bus.callPageTool('page_reader'), { ok: true, result: { mode: 'compat' } });
+  bus.unprovide('margin');
+  bus.unregisterPageTool('page_reader');
+  assert.equal(bus.has('margin'), false);
+  assert.deepEqual(await bus.callPageTool('page_reader'), { ok: false, error: 'no page tool: page_reader' });
+});
+
 
 test('host context API returns page identity, selection, and viewport', () => {
   globalThis.location = { href: 'https://example.test/article' };
@@ -171,7 +189,7 @@ test('host AI ask API starts page-scoped chat and fans events to the requesting 
   assert.equal(runtimeMessages[0].text, 'summarize this page');
   assert.deepEqual(runtimeMessages[0].selection, { text: 'selected words' });
 
-  const pageAskListener = messageListeners[0];
+  const pageAskListener = messageListeners[1];
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'hello' } });
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'done' } });
   assert.deepEqual(events, [{ kind: 'token', text: 'hello' }, { kind: 'done' }]);
@@ -181,7 +199,7 @@ test('host AI askText collects token events into a text result', async () => {
   const { bus, messageListeners } = load();
   const resultPromise = bus.ai.askText('what is here?');
   await new Promise((resolve) => setImmediate(resolve));
-  const pageAskListener = messageListeners[0];
+  const pageAskListener = messageListeners[1];
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'A ' } });
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'token', text: 'page' } });
   pageAskListener({ target: 'page-ask', cmd: 'event', chatId: 'pg-1-1', event: { kind: 'done' } });
