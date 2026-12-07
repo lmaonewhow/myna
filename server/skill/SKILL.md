@@ -1,24 +1,26 @@
 ---
-name: agentbrowser
-description: "Drive the user's real Chrome browser — read pages, inspect DOM/console/network, click, type, annotate — through the AgentBrowser extension. Use when a task needs the browser the user is already logged into. No MCP required: call the `agentbrowser` CLI via Bash."
+name: myna
+description: "Drive the user's real Chrome browser — read pages, inspect DOM/console/network, click, type, annotate — through the Myna extension. Use when a task needs the browser the user is already logged into. No MCP required: call the `myna` CLI via Bash."
 ---
 
-# AgentBrowser
+# Myna
 
-AgentBrowser controls the user's real Chrome through the local hub on `127.0.0.1:9010`. Use it when the task needs existing tabs, login state, trusted input, screenshots, DOM/console/network inspection, page annotation, translation, subtitles, downloads, or recording.
+Myna controls the user's real Chrome through the local hub on `127.0.0.1:9010`. Use it when the task needs existing tabs, login state, trusted input, screenshots, DOM/console/network inspection, page annotation, translation, subtitles, downloads, or recording.
 
 ## Prerequisites
 
 The CLI and extension must already be installed and the hub must be running. `no extension connected` means the browser extension is not connected; ask the user to open/connect it rather than retrying indefinitely.
 
+The legacy `agentbrowser` command remains an alias during migration.
+
 ## Calling tools
 
 ```bash
-agentbrowser tools                 # machine-readable tool inventory
-agentbrowser <tool> --help         # schema for one tool
-agentbrowser <tool> '{"arg":"value","label":"short intent"}'
-agentbrowser screenshot '{}' --output /tmp/shot.png
-agentbrowser session               # reuse one connection for dependent steps
+myna tools                 # machine-readable tool inventory
+myna <tool> --help         # schema for one tool
+myna <tool> '{"arg":"value","label":"short intent"}'
+myna screenshot '{}' --output /tmp/shot.png
+myna session               # reuse one connection for dependent steps
 ```
 
 - Always pass a concise `label` in the user's language when acting; it appears on tool chips and consent cards.

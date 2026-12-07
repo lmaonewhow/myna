@@ -2,7 +2,7 @@
 // to it, captures a rich DOM context (enclosing code block, table, heading,
 // surrounding paragraphs) and hands everything to the service worker, which
 // opens the side panel. Also answers GET_SELECTION_CONTEXT for the
-// "Ask AgentBrowser" context-menu item and pre-caches the right-clicked
+// "Ask Myna" context-menu item and pre-caches the right-clicked
 // element's context so the menu path is fast.
 //
 // Derived from cola-sk/context-lens (MIT) `content.js`:

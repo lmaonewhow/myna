@@ -1,7 +1,7 @@
-/* Shared theme for AgentBrowser's floating affordances. Light-theme colors
+/* Shared theme for Myna's floating affordances. Light-theme colors
    consume the shared --ac-* tokens (ui/ac-tokens.css on :root); the ink dark
    variant keeps its own palette as a deliberate alternative theme.
-   Original note: Shared theme for AgentBrowser's floating affordances — the selection
+   Original note: Shared theme for Myna's floating affordances — the selection
    toolbar (#agentbrowser-ask-btn) and the media "@" chip
    (#agentbrowser-video-ask-btn). Three neutral themes selectable in settings
    via storage.local floatTheme; applied as a data-abtheme attribute.

@@ -9,6 +9,7 @@
 // top-level identifiers can't collide with selection.js / annotation.js.
 (function () {
 
+const BRAND = globalThis.MYNA_BRAND || { productName: "Myna" };
 const BTN_ID = "agentbrowser-video-ask-btn";
 const MENU_ID = "agentbrowser-media-menu";
 const TOAST_ID = "agentbrowser-media-toast";
@@ -165,7 +166,7 @@ function ensureButton() {
   btn = document.createElement("div");
   btn.id = BTN_ID;
   btn.dataset.abtheme = floatTheme;
-  btn.title = "AgentBrowser";
+  btn.title = BRAND.productName;
 
   const item = document.createElement("button");
   item.type = "button";
@@ -244,7 +245,7 @@ function ours(node) {
 }
 
 // At this stack's point, is the media covered by foreign content? Pure
-// geometry, no per-site rules: the topmost non-AgentBrowser element is
+// geometry, no per-site rules: the topmost non-Myna element is
 // harmless when it's the media itself, an ancestor, a descendant, or an
 // element lying entirely inside the media's rect (the player's own chrome —
 // captions, gradients, in-player controls). Anything extending outside the
@@ -356,7 +357,7 @@ function mountControlIcon(video) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "ab-media-cb";
-  b.title = "AgentBrowser";
+  b.title = BRAND.productName;
   b.addEventListener("mousedown", (e) => e.preventDefault());
   b.addEventListener("click", (e) => {
     e.preventDefault();
@@ -491,7 +492,7 @@ function toggleMenu(anchorRect) {
   m.textContent = "";
   m.dataset.abtheme = floatTheme;
   m.appendChild(
-    menuItem(AT_PATHS, "引用到 AgentBrowser", () => {
+    menuItem(AT_PATHS, "引用到 Myna", () => {
       closeMenu();
       onAsk();
     })

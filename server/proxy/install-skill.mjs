@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// install-skill.mjs — put the AgentBrowser skill + CLI on disk for agents
+// install-skill.mjs — put the Myna skill + CLI on disk for agents
 // that don't use MCP (Claude Code skills, generic `.agents` layouts).
 //
 // What it does:
-//   1. Installs an `agentbrowser` shim into --bin-dir (default ~/.local/bin)
-//      that execs `node <repo>/server/proxy/agentbrowser-cli.mjs "$@"`.
+//   1. Installs `myna` and legacy `agentbrowser` shims into --bin-dir
+//      (default ~/.local/bin) that exec the same CLI implementation.
 //   2. Copies skill/SKILL.md into each chosen target dir:
-//        --target claude  -> ~/.claude/skills/agentbrowser/SKILL.md
-//        --target agents  -> ~/.agents/skills/agentbrowser/SKILL.md
-//        --target <dir>   -> <dir>/agentbrowser/SKILL.md (any explicit path)
+//        --target claude  -> ~/.claude/skills/myna/SKILL.md
+//        --target agents  -> ~/.agents/skills/myna/SKILL.md
+//        --target <dir>   -> <dir>/myna/SKILL.md (any explicit path)
 //      With no --target it installs to every known location.
 //
 // Nothing is global except the shim in --bin-dir; uninstall by deleting the
@@ -18,6 +18,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
+import { BRAND } from '../brand.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, 'agentbrowser-cli.mjs');
@@ -53,10 +54,12 @@ function main() {
 
   // 1. CLI shim
   mkdirSync(opts.binDir, { recursive: true });
-  const shim = join(opts.binDir, 'agentbrowser');
-  writeFileSync(shim, `#!/bin/sh\nexec "${opts.node}" "${CLI}" "$@"\n`, { mode: 0o755 });
-  chmodSync(shim, 0o755);
-  console.log(`cli: ${shim} -> node ${CLI}`);
+  for (const command of [BRAND.cliCommand, BRAND.legacyCliCommand]) {
+    const shim = join(opts.binDir, command);
+    writeFileSync(shim, `#!/bin/sh\nexec "${opts.node}" "${CLI}" "$@"\n`, { mode: 0o755 });
+    chmodSync(shim, 0o755);
+    console.log(`cli: ${shim} -> node ${CLI}`);
+  }
 
   // 2. SKILL.md targets
   const targets =
@@ -70,13 +73,15 @@ function main() {
         });
 
   for (const [name, dir] of targets) {
-    const dest = join(dir, 'agentbrowser');
-    mkdirSync(dest, { recursive: true });
-    cpSync(SKILL_SRC, join(dest, 'SKILL.md'));
-    console.log(`skill(${name}): ${join(dest, 'SKILL.md')}`);
+    for (const skillName of [BRAND.cliCommand, BRAND.legacyCliCommand]) {
+      const dest = join(dir, skillName);
+      mkdirSync(dest, { recursive: true });
+      cpSync(SKILL_SRC, join(dest, 'SKILL.md'));
+      console.log(`skill(${name}/${skillName}): ${join(dest, 'SKILL.md')}`);
+    }
   }
 
-  console.log('\nDone. Make sure the AgentBrowser extension is loaded and the hub is running (node server/hub/hub.mjs).');
+  console.log('\nDone. Make sure the Myna extension is loaded and the hub is running (node server/hub/hub.mjs).');
 }
 
 main();

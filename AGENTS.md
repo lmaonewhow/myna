@@ -8,6 +8,7 @@ Guidance for agents working in this repository. Automated checks live in `npm te
 - `server/` is the Node 20 local hub plus adapters. `hub/` owns the WebSocket broker and tool table; `adapters/` owns backend integrations; `proxy/` owns external CLI/MCP access.
 - `tests/` contains `node:test` suites. Use `npm test` for unit/repo checks and `npm run test:e2e` for hub round trips.
 - Treat `PROTOCOL.md`, `DESIGN.md`, `README*.md`, and `PLUGINS.md` as reference documents: open the smallest relevant section instead of reading them wholesale.
+- Brand and compatibility are separate layers: user-visible product copy comes from `extension/brand.js` or `server/brand.mjs`, while frozen storage/env identifiers are centralized in `server/compat.mjs`. Do not rename `.agentchat`, `AGENTCHAT_*`, DOM prefixes, or log tags as part of a visual rebrand.
 
 ## Judgment rules not fully mechanized
 

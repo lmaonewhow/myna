@@ -8,6 +8,7 @@
 // Without --browser we install into every supported browser found on this
 // machine (on Windows: into the registry for all four).
 
+import { agentchatHome } from '../compat.mjs';
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -46,7 +47,7 @@ export const BROWSERS = {
 export function manifestJson(extensionId, launcherPath) {
   return {
     name: HOST_NAME,
-    description: "AgentBrowser hub keeper — starts the local hub on demand",
+    description: "Myna hub keeper — starts the local hub on demand",
     path: launcherPath,
     type: "stdio",
     allowed_origins: [`chrome-extension://${extensionId}/`],
@@ -106,7 +107,7 @@ function installPosix(home, browser, launcher, manifest) {
 }
 
 function installWindows(browser, launcher, manifest) {
-  const dir = path.join(os.homedir(), ".agentchat", "native");
+  const dir = path.join(agentchatHome(), "native");
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${HOST_NAME}.json`);
   fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
@@ -148,7 +149,7 @@ function main() {
     console.error("find the id at chrome://extensions with Developer mode on");
     process.exit(2);
   }
-  const nativeDir = path.join(os.homedir(), ".agentchat", "native");
+  const nativeDir = path.join(agentchatHome(), "native");
   const launcher = writeLauncher(nativeDir);
   const manifest = manifestJson(extensionId, launcher);
   const targets = browsers.length ? browsers : detectBrowsers(os.homedir(), process.platform);

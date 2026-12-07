@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AgentBrowser",
+  "name": "Myna",
   "version": "1.0.1",
-  "description": "Side-panel chat backed by a local agent hub. Executes browser tools via chrome.debugger (trusted CDP input).",
+  "description": "A quiet reading companion for your real browser. Myna lets agents read, annotate, translate, and act alongside you.",
   "permissions": [
     "debugger",
     "tabs",
@@ -26,6 +26,7 @@
         "*://*/*"
       ],
       "js": [
+        "content/brand.js",
         "content/plugin-bus.js",
         "content/float-guard.js",
         "content/selection.js",
@@ -65,7 +66,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "AgentBrowser",
+    "default_title": "Myna",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

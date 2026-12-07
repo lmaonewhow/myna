@@ -1,3 +1,4 @@
+import { BRAND } from '../brand.js';
 // Pure helpers for the inspection toolkit (inspect.js + sw.js TOOLS).
 // No chrome.* references: importable from node --test. Page-side work is
 // built as self-invoking Runtime.evaluate expressions.
@@ -53,7 +54,7 @@ export function buildHar(entries, page) {
   return {
     log: {
       version: '1.2',
-      creator: { name: 'AgentBrowser', version: '1.6' },
+      creator: { name: BRAND.productName, version: '1.6' },
       pages: [
         {
           id: 'page_1',

@@ -1,17 +1,17 @@
 <div align="center">
 
-![AgentBrowser — Select it. Ask it. Let a coding agent drive your real browser.](docs/assets/hero.webp)
+![Myna — Read together. A quiet reading companion in your real browser.](docs/assets/myna.svg)
 
-**Select it. Ask it.**
+**Read together.**
 
 A Chrome side panel where an agent chats with you *and* controls your
 logged-in browser through trusted CDP input — now with point-and-ask
 on any page selection.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-6C5CE7.svg)](LICENSE)
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-6C5CE7.svg)](extension/manifest.json)
-[![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-6C5CE7.svg)](server/package.json)
-[![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-6C5CE7.svg)](PROTOCOL.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](extension/manifest.json)
+[![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-22C55E.svg)](server/package.json)
+[![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-22C55E.svg)](PROTOCOL.md)
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -54,12 +54,12 @@ error-handling standard.
 | Current-tab context, `@` tab tagging, attachments, dictation | ✓ | ✓ |
 | `mcp-proxy.mjs` — any stdio-MCP harness drives the browser | ✓ | ✓ |
 | **Select text → floating toolbar (Ask / translate / copy)** | — | ✓ |
-| **Right-click → "Ask AgentBrowser" context menu** | — | ✓ |
+| **Right-click → "Ask Myna" context menu** | — | ✓ |
 | **Rich selection context** — semantic DOM path, nearest heading, ±800 chars, enclosing `<pre>`/code block + language, table headers + active row as markdown → `context.selection` (protocol v1.4) | — | ✓ |
 | **Page annotations** — `annotate`/`annotate_batch`/`annotations_list`/`annotate_reply`/`annotate_clear` tools; underline, highlight, circle on quoted text; per-mark comment cards that run as their own chat turns (protocol v1.5) | — | ✓ |
 | **Proactive co-reading pass** — opt-in `proactiveAnnotation` config: one background turn per page flags confusing passages with a why-note | — | ✓ |
 | **Observe-first inspection** — BBX-style structured reads (`dom_inspect`, `console_log`, `network_log` + sanitized HAR, `a11y_tree`, dialog handling) and reversible live patches (`patch_apply`/`patch_revert`) — protocol v1.6 | — | ✓ |
-| **MCP-free skill + CLI access** — `agentbrowser <tool> '<json>'` command + SKILL.md installer for agents that don't load MCP servers | — | ✓ |
+| **MCP-free skill + CLI access** — `myna <tool> '<json>'` command + SKILL.md installer for agents that don't load MCP servers | — | ✓ |
 | **Consent gate + element-level clicks** — `permissions` config asks before sensitive tools run (page card or system notification); `click_element {selector}` clicks elements directly (protocol v1.7) | — | ✓ |
 | **Chat history on the hub** — every turn is journaled to `~/.agentchat/chats/`; the header's centered chats dropdown lists past conversations, resumes live sessions with context, opens dead ones read-only (protocol v1.8) | — | ✓ |
 | **No-silent-catch rule** — every catch logs or propagates, leveled by impact | — | ✓ |
@@ -131,11 +131,11 @@ npm start          # listens on ws://127.0.0.1:9010
 
 1. Open `chrome://extensions` and enable Developer mode.
 2. Load unpacked, and select the `extension/` directory of this repo.
-3. Click the AgentBrowser toolbar icon. The side panel opens; the status dot
+3. Click the Myna toolbar icon. The side panel opens; the status dot
    turns green when the hub is reachable.
 
 > **Packaged-app windows** — a site installed as an Edge/PWA-style app has no
-> extensions rail, so the side panel can't open there. AgentBrowser detects
+> extensions rail, so the side panel can't open there. Myna detects
 > that and opens the same panel as a floating popup window bound to the app's
 > tab — Ask/翻译/@ flows keep working (v2.19).
 
@@ -168,11 +168,11 @@ compact chips in the transcript.
   the player's own control bar on YouTube/bilibili (the same spot
   read-frog uses), or a floating `@` chip at the media's top-left
   elsewhere (X, self-hosted players). The menu offers **引用到
-  AgentBrowser** (title + playhead ±90s transcript window — or image
+  Myna** (title + playhead ±90s transcript window — or image
   src/dimensions — staged into the panel, plus a frame crop for paused
   videos / the source image) and **下载视频** (yt-dlp on the hub host,
   saved to `~/.agentchat/downloads`, result toasted next to the icon).
-- **Context menu** — right-click a selection and pick **Ask AgentBrowser**.
+- **Context menu** — right-click a selection and pick **Ask Myna**.
 - **Rich context, automatically** — the next message carries
   `context.selection` (protocol v1.4): the selected text plus the semantic
   DOM path (`article > section > pre`), the nearest section heading, ±800
@@ -280,7 +280,7 @@ The hub also probes each adapter when it builds that list: API adapters show
 `needs key` until the keystore holds one, CLI adapters show `cli missing`
 until their binary resolves on `PATH` (or `AGENTCHAT_BIN_<NAME>`).
 Unavailable adapters are dimmed in the picker with the reason, and
-`agentbrowser backends` prints the same table on the command line. The probe
+`myna backends` prints the same table on the command line. The probe
 only checks reachability — whether you are logged in to the CLI itself is
 the CLI's own business.
 
@@ -404,7 +404,7 @@ Each CLI is looked up on your `PATH`. If yours lives somewhere unusual, set
 </details>
 
 <details>
-<summary><b>ACP adapters</b> — <code>acp-*</code>, driven by one JSON-RPC client in <code>server/adapters/acp.mjs</code>: persistent process, protocol-native sessions/cancel, and tool calls arrive with agent-written titles. Browser tools do NOT ride MCP here — the agent calls the <code>agentbrowser</code> CLI through its own shell tool (run <code>npm run install-skill</code> once so agents learn the commands)</summary>
+<summary><b>ACP adapters</b> — <code>acp-*</code>, driven by one JSON-RPC client in <code>server/adapters/acp.mjs</code>: persistent process, protocol-native sessions/cancel, and tool calls arrive with agent-written titles. Browser tools do NOT ride MCP here — the agent calls the <code>myna</code> CLI through its own shell tool (run <code>npm run install-skill</code> once so agents learn the commands)</summary>
 
 | adapter | spawn line |
 |---|---|
@@ -478,13 +478,13 @@ node server/proxy/agentbrowser-cli.mjs screenshot '{}' --output page.png
 into that file and prints only compact metadata — the raw payload would
 otherwise flood stdout as a ~30k-token JSON blob.
 
-`npm run install-skill` (or `node server/proxy/install-skill.mjs`) writes an
-`agentbrowser` shim into `~/.local/bin` and drops `server/skill/SKILL.md`
-into `~/.claude/skills` and `~/.agents/skills` (`--target <dir>` for others),
-so skill-based agents — Claude Code, anything reading `.agents` layouts —
+`npm run install-skill` (or `node server/proxy/install-skill.mjs`) writes both
+`myna` and legacy `agentbrowser` shims into `~/.local/bin` and drops `server/skill/SKILL.md`
+into `~/.claude/skills` and `~/.agents/skills` (`--target <dir>` for others).
+The legacy `agentbrowser` command remains an alias during migration. Skill-based agents — Claude Code, anything reading `.agents` layouts —
 get browser control with **no MCP config at all**. The CLI is stateless;
 buffers and debugger attachments live in the extension, so a process per
-call loses nothing. `agentbrowser session` keeps the connection warm for
+call loses nothing. `myna session` keeps the connection warm for
 interactive, step-by-step work — one process, one WebSocket, one line per
 call (`exit`/EOF closes it, piped lines make it a script runner); failures
 print `{ok:false,error}` and the loop continues.
@@ -615,8 +615,8 @@ most recent chat activity, else the first connected — and any tool accepts
 a `"browser":"<id-or-name>"` arg to target a different one:
 
 ```bash
-agentbrowser browsers_list '{}'                          # who is connected
-agentbrowser navigate '{"url":"https://x","browser":"Edge"}'
+myna browsers_list '{}'                          # who is connected
+myna navigate '{"url":"https://x","browser":"Edge"}'
 ```
 
 ## Browser tools

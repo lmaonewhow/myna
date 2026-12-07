@@ -13,6 +13,7 @@
 //
 // Enabled state persists in config.json under `plugins: {<id>: {enabled}}`.
 
+import { agentchatHome } from '../compat.mjs';
 import { readdirSync, readFileSync, existsSync, mkdirSync } from "fs";
 import path from "path";
 import os from "os";
@@ -22,11 +23,11 @@ import { TOOLS } from "./tools.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BUILTIN_DIR = path.join(__dirname, "..", "plugins");
 
-// Resolved per call: os.homedir() reflects the process env at call time and
+// Resolved per call: agentchatHome() resolves the frozen compatibility root at call time and
 // AGENTCHAT_PLUGINS_DIR lets a test (or a second hub instance) point the user
 // plugin dir elsewhere.
 function userDir() {
-  return process.env.AGENTCHAT_PLUGINS_DIR || path.join(os.homedir(), ".agentchat", "plugins");
+  return process.env.AGENTCHAT_PLUGINS_DIR || path.join(agentchatHome(), "plugins");
 }
 
 const KNOWN_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));

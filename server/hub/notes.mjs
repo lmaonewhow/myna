@@ -13,12 +13,12 @@
 // the shared substrate notes quote (a mark may exist with no note at all,
 // or carry exactly one note via note.markId).
 
+import { agentchatHome } from '../compat.mjs';
 import {
   readdirSync, readFileSync, writeFileSync, renameSync, existsSync,
   mkdirSync, rmSync, statSync,
 } from "node:fs";
 import path from "node:path";
-import os from "node:os";
 import crypto from "node:crypto";
 
 const MAX_BODY = 256 * 1024;       // per-note markdown cap
@@ -32,7 +32,7 @@ export function wireNotes({ warn } = {}) {
 }
 
 export function notesDir() {
-  return process.env.AGENTCHAT_NOTES_DIR || path.join(os.homedir(), ".agentchat", "notes");
+  return process.env.AGENTCHAT_NOTES_DIR || path.join(agentchatHome(), "notes");
 }
 export function assetsDir() {
   return path.join(notesDir(), "assets");

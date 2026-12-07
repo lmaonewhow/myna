@@ -1,4 +1,4 @@
-// AgentBrowser service worker: message routing + the browser tool executor.
+// Myna service worker: message routing + the browser tool executor.
 // The worker can be killed at any time; all top-level code runs again on each
 // wakeup and re-derives state (offscreen doc, hub connection). Chat streams
 // survive via the offscreen document, which owns the WebSocket.
@@ -14,6 +14,7 @@ import * as translate from './translate.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
+import { BRAND } from '../brand.js';
 
 const DEFAULT_HUB_URL = 'ws://127.0.0.1:9010';
 // HTTP origin of the same hub server — media files finished by yt-dlp are
@@ -137,7 +138,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: CONTEXT_MENU_ID,
-      title: 'Ask AgentBrowser',
+      title: `Ask ${BRAND.productName}`,
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError
@@ -166,7 +167,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: NOTES_MENU_ID,
-      title: '笔记侧边栏 AgentBrowser',
+      title: `笔记侧边栏 ${BRAND.productName}`,
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError
@@ -1602,7 +1603,7 @@ function updateTabBadge(tabId) {
         .catch((err) => console.warn('[agentbrowser] badge set failed', err));
     }
     chrome.action
-      .setTitle({ tabId, title: `AgentBrowser: ${agents.join(', ')} operating` })
+      .setTitle({ tabId, title: `${BRAND.productName}: ${agents.join(', ')} operating` })
       .catch((err) => console.warn('[agentbrowser] badge title failed', err));
     return;
   }
@@ -2219,7 +2220,7 @@ const TOOLS = {
       // tabCapture ignores host_permissions — the tab must be "invoked"
       // (action-icon click, context menu, or command) since last navigation.
       throw new Error(
-        `tabCapture needs an invocation on this tab: click the AgentBrowser icon (or its context-menu item) once, then retry. (${err.message || err})`
+        `tabCapture needs an invocation on this tab: click the Myna icon (or its context-menu item) once, then retry. (${err.message || err})`
       );
     }
     if (!streamId) throw new Error('tabCapture returned no streamId');

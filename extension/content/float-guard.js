@@ -1,5 +1,5 @@
 // Content script helper: detects foreign floating overlays (other extensions'
-// buttons/popups — read-frog, 沙拉查词, DeepL, …) so AgentBrowser's own
+// buttons/popups — read-frog, 沙拉查词, DeepL, …) so Myna's own
 // floating UI can yield instead of stacking on top of them. Detection only —
 // we never hide or touch foreign elements; we suppress our own.
 //

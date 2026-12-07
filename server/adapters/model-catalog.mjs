@@ -15,6 +15,7 @@
 // stay instant; probes refresh in the background on hub start. config.json
 // `adapterModels` keeps priority over everything (hub.mjs applies it first).
 
+import { agentchatHome } from '../compat.mjs';
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import os from "node:os";
@@ -35,7 +36,7 @@ function home() {
 function cacheFile() {
   // Test/hermetic override: keeps suite runs from touching the real catalog
   // (os.homedir() ignores HOME on Windows, so env-only redirection can't).
-  const dir = process.env.AGENTCHAT_CATALOG_DIR || path.join(home(), ".agentchat");
+  const dir = process.env.AGENTCHAT_CATALOG_DIR || agentchatHome();
   return path.join(dir, "model-catalog.json");
 }
 

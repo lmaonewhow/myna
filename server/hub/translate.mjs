@@ -14,8 +14,8 @@
 // gtx scrape endpoint). "auto" prefers openai, then anthropic, deepl,
 // microsoft, then free.
 
+import { agentchatHome } from '../compat.mjs';
 import { createHash } from 'node:crypto';
-import os from 'node:os';
 import path from 'node:path';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { getKey } from '../adapters/keystore.mjs';
@@ -333,7 +333,7 @@ export function createTranslator({ config, fetchImpl, cacheDir, getKey: getKeyOv
   const fetchFn = fetchImpl || fetch;
   const mem = new LruCache(MEM_CACHE_CAP);
   const file = new FileCache(
-    cacheDir || path.join(os.homedir(), '.agentchat', 'translate-cache.json')
+    cacheDir || path.join(agentchatHome(), 'translate-cache.json')
   );
   const inflight = new Map(); // hash -> Promise<text>
   const recent = []; // ring of {text, translation, targetLang, provider, ts}
