@@ -12,6 +12,7 @@
 // fallback, and the bounded element-describe evaluation.
 
 import * as cdp from './cdp.js';
+import { BRAND } from '../brand.js';
 import {
   needsConsent,
   rememberSessionAllow,
@@ -156,7 +157,7 @@ function askViaNotification(request) {
     chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: 'icons/icon-128.png',
-      title: `AgentBrowser: allow ${request.tool}?`,
+      title: `${BRAND.productName}: allow ${request.tool}?`,
       message: `${request.summary}\non ${request.domain}`,
       buttons: [{ title: 'Allow once' }, { title: 'Deny' }],
       requireInteraction: true,

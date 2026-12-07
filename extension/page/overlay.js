@@ -189,7 +189,7 @@ export function buildOverlayScript(action, detail) {
       var name = d.createElement('span');
       name.setAttribute('data-agentchat', 'name');
       name.style.cssText = 'color:var(--ac-text);font-weight:600;pointer-events:none;';
-      name.textContent = 'AgentBrowser';
+      name.textContent = 'Myna';
       pill.appendChild(name);
 
       var sep = d.createElement('span');

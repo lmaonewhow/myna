@@ -1,43 +1,45 @@
 #!/usr/bin/env node
-// agentbrowser CLI — drive a real Chrome tab without MCP.
+// myna CLI — drive a real Chrome tab without MCP.
 // Usage:
-//   agentbrowser <tool> [json-args]   call a browser tool, print JSON result
-//   agentbrowser <tool> --output <path>  save base64 results (screenshot,
+//   myna <tool> [json-args]   call a browser tool, print JSON result
+//   myna <tool> --output <path>  save base64 results (screenshot,
 //                                     print_pdf) to a file, print metadata
-//   agentbrowser session              persistent REPL: one call per line,
+//   myna session              persistent REPL: one call per line,
 //                                     one hub connection for many calls
-//   agentbrowser tools                list available tools + arg schemas
-//   agentbrowser backends             list adapters with readiness + models
-//   agentbrowser <tool> --help        show one tool's schema
+//   myna tools                list available tools + arg schemas
+//   myna backends             list adapters with readiness + models
+//   myna <tool> --help        show one tool's schema
 //
 // The CLI is a thin WebSocket client of the hub (ws://127.0.0.1:9010 by
-// default, override with AGENTBROWSER_HUB or --hub): it registers as a
+// default, override with MYNA_HUB, AGENTBROWSER_HUB, or --hub): it registers as a
 // harness, sends one tool_call, prints the tool_result, exits. Buffers and
 // debugger attachments live in the extension, not here — nothing is kept
 // between invocations. The connection plumbing lives in cli-lib.mjs, shared
-// with `agentbrowser session`, which keeps one connection open across calls.
+// with `myna session`, which keeps one connection open across calls.
 
 import { realpathSync } from 'node:fs';
 import readline from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { TOOLS } from '../hub/tools.mjs';
 import { createHubClient, parseCommand, saveBase64 } from './cli-lib.mjs';
+import { BRAND } from '../brand.mjs';
+import { COMPAT } from '../compat.mjs';
 
 const DEFAULT_HUB = 'ws://127.0.0.1:9010';
 const DEFAULT_TIMEOUT_MS = 30000;
 
 function usage(exitCode) {
   console.log(`Usage:
-  agentbrowser <tool> [json-args] [--hub <url>] [--timeout <ms>] [--output <path>]
-  agentbrowser session
-  agentbrowser tools
-  agentbrowser backends
-  agentbrowser <tool> --help`);
+  ${BRAND.cliCommand} <tool> [json-args] [--hub <url>] [--timeout <ms>] [--output <path>]
+  ${BRAND.cliCommand} session
+  ${BRAND.cliCommand} tools
+  ${BRAND.cliCommand} backends
+  ${BRAND.cliCommand} <tool> --help`);
   process.exit(exitCode);
 }
 
 export function parseArgs(argv) {
-  const opts = { hub: process.env.AGENTBROWSER_HUB || DEFAULT_HUB, timeout: DEFAULT_TIMEOUT_MS };
+  const opts = { hub: process.env.MYNA_HUB || process.env[COMPAT.hubEnvVar] || DEFAULT_HUB, timeout: DEFAULT_TIMEOUT_MS };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -271,7 +273,7 @@ async function main() {
   const client = createHubClient(opts.hub);
   if (!(await knownToolNames(client, opts.timeout)).has(toolName)) {
     client.close();
-    console.error(`unknown tool: ${toolName} (run "agentbrowser tools")`);
+    console.error(`unknown tool: ${toolName} (run "myna tools")`);
     process.exit(2);
   }
   let result;

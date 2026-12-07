@@ -9,15 +9,15 @@
 // string to its caller, every other path returns booleans or provider names.
 // A missing file is not an error — it reads as "no keys configured".
 
+import { agentchatHome } from '../compat.mjs';
 import {
   mkdirSync, readFileSync, writeFileSync, renameSync, chmodSync, unlinkSync, existsSync
 } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 export const PROVIDERS = ['anthropic', 'openai', 'deepl'];
 
-const DIR = path.join(os.homedir(), '.agentchat');
+const DIR = agentchatHome();
 const FILE = path.join(DIR, 'keys.json');
 
 const DIR_MODE = 0o700;

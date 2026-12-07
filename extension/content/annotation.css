@@ -1,4 +1,4 @@
-/* AgentBrowser page annotations: underline / highlight / circle + comment card.
+/* Myna page annotations: underline / highlight / circle + comment card.
    All chrome colors consume the shared --ac-* tokens (ui/ac-tokens.css,
    injected on :root by the manifest); only mark colors stay variable via
    --ab-ann-color, whose defaults live in annotation.js. */

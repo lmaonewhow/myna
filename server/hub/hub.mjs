@@ -1,6 +1,7 @@
 // AgentChat hub: WebSocket relay between the Chrome extension, external
 // harnesses (mcp-proxy), and in-process adapter sessions. See PROTOCOL.md.
 
+import { agentchatHome } from '../compat.mjs';
 import {
   readFileSync, existsSync, mkdirSync, writeFileSync, rmSync, chmodSync,
   readdirSync, createReadStream, statSync
@@ -140,7 +141,7 @@ function log(...args) {
 // way: ~/.agentchat/keys.json, file mode 0600, dir mode 0700.
 
 function keysDir() {
-  return path.join(os.homedir(), ".agentchat");
+  return agentchatHome();
 }
 
 function keysFile() {
@@ -308,7 +309,7 @@ const turnText = new Map();
 const MAX_CHATS_LISTED = 50;
 
 function chatsDir() {
-  return path.join(os.homedir(), ".agentchat", "chats");
+  return path.join(agentchatHome(), "chats");
 }
 
 function transcriptFile(chatId) {
@@ -649,7 +650,7 @@ async function runVideoDownload(args) {
     throw new Error("yt-dlp not installed on the hub host — run: pipx install yt-dlp (or python3 -m pip install yt-dlp)");
   }
   const dir = path.resolve(
-    String(args.dir || "").trim() || path.join(os.homedir(), ".agentchat", "downloads")
+    String(args.dir || "").trim() || path.join(agentchatHome(), "downloads")
   );
   mkdirSync(dir, { recursive: true });
   const argv = cmd.concat([

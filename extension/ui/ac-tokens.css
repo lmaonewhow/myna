@@ -1,4 +1,4 @@
-/* AgentBrowser design tokens — the single source for every surface.
+/* Myna design tokens — the single source for every surface.
    Consumers: side panel (link), hub admin (/admin/ac-tokens.css, served
    from this file), page overlays (injected as a content script — the vars
    land on the page's :root and inherit through shadow boundaries, so

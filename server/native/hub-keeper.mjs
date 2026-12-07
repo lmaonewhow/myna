@@ -8,17 +8,17 @@
 // Wire format (Chrome native messaging): 4-byte little-endian length +
 // UTF-8 JSON, in both directions. NOTHING but frames goes to stdout.
 
+import { agentchatHome } from '../compat.mjs';
 import { spawn } from "node:child_process";
 import net from "node:net";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.join(HERE, "..", "hub", "hub.mjs");
 const PORT = Number(process.env.AGENTCHAT_PORT) || 9010;
-const BASE = path.join(os.homedir(), ".agentchat");
+const BASE = agentchatHome();
 const LOG = path.join(BASE, "hub-autostart.log");
 const LOCK = path.join(BASE, "hub-spawn.lock");
 const LOCK_STALE_MS = 60_000;

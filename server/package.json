@@ -1,9 +1,9 @@
 {
-  "name": "agentbrowser-server",
+  "name": "myna-server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local hub for the AgentBrowser Chrome extension: WebSocket relay plus pluggable harness adapters.",
+  "description": "Local hub for the Myna Chrome extension: WebSocket relay plus pluggable harness adapters.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,6 +28,7 @@
     "zod": "^3.24.0"
   },
   "bin": {
+    "myna": "./proxy/agentbrowser-cli.mjs",
     "agentbrowser": "./proxy/agentbrowser-cli.mjs"
   }
 }

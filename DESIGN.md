@@ -1,4 +1,4 @@
-# AgentBrowser design notes
+# Myna design notes
 
 `extension/ui/ac-tokens.css` is the only source of token values. Do not copy token tables into this file or hardcode them in components; the repository lint rejects new color literals outside explicit semantic palettes.
 

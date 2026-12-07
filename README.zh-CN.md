@@ -1,16 +1,16 @@
 <div align="center">
 
-![AgentBrowser — 选中它，问它：让编码 Agent 驱动你真实的浏览器](docs/assets/hero.webp)
+![Myna — 共读：停在你真实浏览器里的安静阅读伙伴](docs/assets/myna.svg)
 
-**选中它，问它。**
+**一起读。**
 
 一个 Chrome 侧边栏：Agent 既能和你对话，又能通过可信 CDP 输入控制你
 **真实登录态**的浏览器——现在更支持对页面选中文本直接提问。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-6C5CE7.svg)](LICENSE)
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-6C5CE7.svg)](extension/manifest.json)
-[![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-6C5CE7.svg)](server/package.json)
-[![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-6C5CE7.svg)](PROTOCOL.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](extension/manifest.json)
+[![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-22C55E.svg)](server/package.json)
+[![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-22C55E.svg)](PROTOCOL.md)
 
 [English](README.md) · **简体中文**
 
@@ -54,12 +54,12 @@
 | 当前 Tab 上下文、`@` 跨 Tab 引用、附件、语音输入 | ✓ | ✓ |
 | `mcp-proxy.mjs` — 任意支持 stdio MCP 的 Agent 均可驱动浏览器 | ✓ | ✓ |
 | **选中文字 → 迷你工具栏（问 AI / 翻译 / 复制）** | — | ✓ |
-| **右键菜单 → "Ask AgentBrowser"** | — | ✓ |
+| **右键菜单 → "Ask Myna"** | — | ✓ |
 | **选中内容自动补上下文** — 语义化 DOM 路径、最近章节标题、±800 字符上下文、所在 `<pre>`/代码块（含语言识别）、表格表头+当前行渲染为 markdown → `context.selection`（协议 v1.4） | — | ✓ |
 | **页面标注** — `annotate`/`annotate_batch`/`annotations_list`/`annotate_reply`/`annotate_clear` 工具；下划线、荧光笔、圈选引用文本；每条标注的评论卡片跑自己的会话（协议 v1.5） | — | ✓ |
 | **主动共读标注** — 可选 `proactiveAnnotation` 配置：每页跑一轮后台 pass，标记疑难段落并附原因 | — | ✓ |
 | **先观察再驱动** — BBX 式结构化读取（`dom_inspect`、`console_log`、`network_log` + 脱敏 HAR、`a11y_tree`、弹窗处理）与可逆实时补丁（`patch_apply`/`patch_revert`）（协议 v1.6） | — | ✓ |
-| **免 MCP 的 Skill + CLI 接入** — `agentbrowser <tool> '<json>'` 命令行 + SKILL.md 安装器，给不支持 MCP 的 Agent 用 | — | ✓ |
+| **免 MCP 的 Skill + CLI 接入** — `myna <tool> '<json>'` 命令行 + SKILL.md 安装器，给不支持 MCP 的 Agent 用 | — | ✓ |
 | **同意门 + 元素级点击** — `permissions` 配置让敏感工具执行前必须经你确认（页内确认卡或系统通知）；`click_element {selector}` 直接点元素（协议 v1.7） | — | ✓ |
 | **服务端聊天历史** — 每轮会话落盘到 `~/.agentchat/chats/`；头部居中的会话下拉列出历史对话，活着的会话可续聊，已断开的只读回放（协议 v1.8） | — | ✓ |
 | **禁止静默 catch** — 每个 catch 必须按影响分级记日志或向上抛出 | — | ✓ |
@@ -128,10 +128,10 @@ npm start          # 监听 ws://127.0.0.1:9010
 
 1. 打开 `chrome://extensions`，开启开发者模式。
 2. 「加载已解压的扩展程序」，选择本仓库的 `extension/` 目录。
-3. 点击工具栏的 AgentBrowser 图标打开侧边栏；hub 连通后状态点变绿。
+3. 点击工具栏的 Myna 图标打开侧边栏；hub 连通后状态点变绿。
 
 > **打包应用窗口** —— Edge/PWA 式「安装为应用」的窗口没有扩展侧边栏，
-> 侧边面板在那里无法打开。AgentBrowser 会自动降级：以弹窗形式打开同
+> 侧边面板在那里无法打开。Myna 会自动降级：以弹窗形式打开同
 > 一个面板并绑定到应用内的标签页，划词问 AI/翻译/@ 引用照常工作
 > （v2.19）。
 
@@ -161,10 +161,10 @@ npm start          # 监听 ws://127.0.0.1:9010
 - **视频/图片菜单** — 悬停媒体弹出 @ 键；在 YouTube/bilibili 上图标
   直接嵌进播放器控制栏（read-frog 同款位置），识别不了的站点
   （X、自托管播放器）退回媒体左上角的浮动 @。点开菜单：
-  **引用到 AgentBrowser**（标题+播放头±90s 字幕窗/图片 src+尺寸进
+  **引用到 Myna**（标题+播放头±90s 字幕窗/图片 src+尺寸进
   面板暂存，暂停视频附截帧、图片附原图）、**下载视频**（hub 侧
   yt-dlp 存到 `~/.agentchat/downloads`，结果在图标旁 toast 回显）。
-- **右键菜单** — 右键点击选中区域，选择 **Ask AgentBrowser**。
+- **右键菜单** — 右键点击选中区域，选择 **Ask Myna**。
 - **自动补富上下文** — 下一条消息携带 `context.selection`（协议
   v1.4）：选中文本 + 语义化 DOM 路径（如 `article > section > pre`）、
   最近章节标题、±800 字符上下文；若选中内容位于代码块或表格内，还会
@@ -260,7 +260,7 @@ Agent 能完整看到这些信息，所以「解释一下这个」「这个正�
 hub 构建列表时还会探测每个适配器的可用性：API 适配器在 keystore 有
 key 之前显示 `needs key`，CLI 适配器在 `PATH`（或 `AGENTCHAT_BIN_<NAME>`）
 找不到二进制时显示 `cli missing`。不可用的适配器在选择器里变灰并
-标出原因，命令行上 `agentbrowser backends` 打印同一张表。探测只验证
+标出原因，命令行上 `myna backends` 打印同一张表。探测只验证
 可达性——CLI 本身登录没登录是它自己的事。
 
 会话中换模型会重启该 chat 的 session——因为模型在 session 创建时
@@ -353,7 +353,7 @@ this domain**（本浏览器会话内该域放行）或 **Deny**（拒绝）。�
 </details>
 
 <details>
-<summary><b>ACP 适配器</b> — <code>acp-*</code>，由 <code>server/adapters/acp.mjs</code> 一套 JSON-RPC 客户端统一驱动：进程常驻、协议级会话/取消、工具调用自带 agent 写的 title。浏览器工具不走 MCP——agent 通过自己的 shell 工具调 <code>agentbrowser</code> CLI（先跑一次 <code>npm run install-skill</code> 让 agent 学会这些命令）</summary>
+<summary><b>ACP 适配器</b> — <code>acp-*</code>，由 <code>server/adapters/acp.mjs</code> 一套 JSON-RPC 客户端统一驱动：进程常驻、协议级会话/取消、工具调用自带 agent 写的 title。浏览器工具不走 MCP——agent 通过自己的 shell 工具调 <code>myna</code> CLI（先跑一次 <code>npm run install-skill</code> 让 agent 学会这些命令）</summary>
 
 | 适配器 | 启动命令 |
 |---|---|
@@ -425,12 +425,12 @@ node server/proxy/agentbrowser-cli.mjs screenshot '{}' --output page.png
 刷屏。
 
 `npm run install-skill`（或 `node server/proxy/install-skill.mjs`）会在
-`~/.local/bin` 写入 `agentbrowser` 启动脚本，并把
+`~/.local/bin` 写入 `myna` 启动脚本（同时保留 legacy `agentbrowser` alias），并把
 `server/skill/SKILL.md` 铺到 `~/.claude/skills` 与 `~/.agents/skills`
 （其他目录用 `--target <dir>`）。读 skill 的 Agent（Claude Code、
 任意 `.agents` 布局）由此获得浏览器控制，**完全不需要 MCP 配置**。
-CLI 无状态——缓冲区与 debugger 附着都在扩展侧，一次调用一个进程不
-丢任何东西。`agentbrowser session` 则为交互式、逐步依赖的工作保持连接
+legacy `agentbrowser` 命令仍作为 alias 保留。CLI 无状态——缓冲区与 debugger 附着都在扩展侧，一次调用一个进程不
+丢任何东西。`myna session` 则为交互式、逐步依赖的工作保持连接
 常驻——一个进程、一条 WebSocket、每行一次调用（`exit`/EOF 干净关闭，
 管道输入即脚本模式）；失败打印 `{ok:false,error}` 后循环继续。
 

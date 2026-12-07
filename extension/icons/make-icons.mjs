@@ -2,7 +2,7 @@
 // Procedurally generates the AgentChat extension icon set (16/32/48/128 px PNGs).
 //
 // Identity: vivid green chat bubble + white lightning bolt glyph on a
-// near-black rounded-square background (matches the AgentBrowser look).
+// near-black rounded-square background (matches the Myna look).
 //
 // Pipeline: draw a single 4x-supersampled master raster (512x512, i.e. the
 // 128px canvas at 4x) using binary containment tests (rounded-rect distance

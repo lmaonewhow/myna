@@ -1,4 +1,4 @@
-// CDP helpers for the AgentBrowser tool executor. Imported by sw.js.
+// CDP helpers for the Myna tool executor. Imported by sw.js.
 // Attach-on-demand per tab, protocol "1.3", commands serialized per tab.
 // State here is re-derivable: if the service worker is killed the attached
 // set is rebuilt lazily (an "already attached" error on re-attach is treated
@@ -274,7 +274,7 @@ async function injectOverlay(tabId, action, detail) {
 }
 
 /**
- * Show the "AgentBrowser is driving this tab" overlay. Always resolves, within
+ * Show the "Myna is driving this tab" overlay. Always resolves, within
  * OVERLAY_TIMEOUT_MS. Callers do not await it.
  *
  * @param {number} tabId

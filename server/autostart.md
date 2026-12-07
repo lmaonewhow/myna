@@ -71,19 +71,19 @@ launchctl bootout   "gui/$(id -u)/com.agentchat.hub"                            
 ### Windows — Task Scheduler
 
 ```bat
-schtasks /create /tn "AgentBrowserHub" /sc onlogon /rl limited /tr "\"C:\path\to\node.exe\" \"C:\path\to\agentbrowser\server\hub\hub.mjs\""
+schtasks /create /tn "MynaHub" /sc onlogon /rl limited /tr "\"C:\path\to\node.exe\" \"C:\path\to\agentbrowser\server\hub\hub.mjs\""
 ```
 
 Logs land wherever you redirect them (e.g. wrap in a .bat that appends to
 `%USERPROFILE%\.agentchat\hub-autostart.log`). Delete with
-`schtasks /delete /tn "AgentBrowserHub" /f`.
+`schtasks /delete /tn "MynaHub" /f`.
 
 ### Linux — systemd user unit
 
 ```ini
 # ~/.config/systemd/user/agentbrowser-hub.service
 [Unit]
-Description=AgentBrowser hub
+Description=Myna hub
 
 [Service]
 ExecStart=/usr/bin/node /absolute/path/to/agentbrowser/server/hub/hub.mjs
