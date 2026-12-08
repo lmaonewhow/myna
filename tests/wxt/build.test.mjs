@@ -21,6 +21,11 @@ test('WXT manifest preserves the extension surface', () => {
   assert.deepEqual(manifest.content_scripts[0].matches, ['*://*/*']);
   assert.equal(manifest.content_scripts[0].all_frames, true);
   assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
+  assert.deepEqual(manifest.content_scripts[0].js, [
+    'content-scripts/content.js',
+    'content-scripts/selection.js',
+    'content-scripts/video-ask.js',
+  ]);
   for (const permission of [
     'debugger', 'tabs', 'storage', 'offscreen', 'sidePanel', 'contextMenus',
     'scripting', 'notifications', 'tabCapture', 'activeTab', 'downloads', 'nativeMessaging',
@@ -39,11 +44,13 @@ test('WXT build emits pages and raw compatibility assets used by the legacy syst
     'admin.html',
     'content-scripts/content.js',
     'content-scripts/content.css',
+    'content-scripts/selection.js',
+    'content-scripts/selection.css',
+    'content-scripts/video-ask.js',
+    'content-scripts/video-ask.css',
     'content/plugin-bus.js',
     'content/float-guard.js',
-    'content/selection.js',
     'content/annotation.js',
-    'content/video-ask.js',
     'content/notes.js',
     'content/margin.js',
     'content/float-theme.css',

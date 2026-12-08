@@ -99,7 +99,7 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['extension/content/float-theme.css', 16],
     ['extension/content/margin.js', 9],
     ['extension/content/notes.js', 7],
-    ['extension/content/selection.js', 8],
+    ['entrypoints/content-shared/SelectionIsland.vue', 8],
     ['entrypoints/admin/App.vue', 6],
     ['extension/icons/make-icons.mjs', 1],
     ['extension/page/subtitle-engine.js', 2],
@@ -164,7 +164,7 @@ test('service worker consumes translation through the background service registr
 
 
 test('content scripts invoke background features through service_call', () => {
-  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js']) {
+  for (const rel of ['entrypoints/content-shared/SelectionIsland.vue', 'entrypoints/content-shared/VideoAskIsland.vue']) {
     const source = readFileSync(path.join(root, rel), 'utf8');
     assert.equal(source.includes('cmd: "translate_ask"'), false, rel);
     assert.equal(source.includes('cmd: "analyze_ask"'), false, rel);
@@ -175,12 +175,12 @@ test('content scripts invoke background features through service_call', () => {
     assert.equal(source.includes('cmd: "learn_ask"'), false, rel);
     assert.equal(source.includes('cmd: "page_ask"'), false, rel);
   }
-  const selection = readFileSync(path.join(root, 'extension/content/selection.js'), 'utf8');
-  const videoAsk = readFileSync(path.join(root, 'extension/content/video-ask.js'), 'utf8');
-  assert.ok(selection.includes('service: "translate"'));
-  assert.ok(selection.includes('op: "analyze"'));
-  assert.ok(videoAsk.includes('op: "askBatch"'));
-  assert.ok(videoAsk.includes('service: "media"'));
+  const selection = readFileSync(path.join(root, 'entrypoints/content-shared/SelectionIsland.vue'), 'utf8');
+  const videoAsk = readFileSync(path.join(root, 'entrypoints/content-shared/VideoAskIsland.vue'), 'utf8');
+  assert.ok(selection.includes("serviceCall('translate', 'analyze'"));
+  assert.ok(selection.includes("serviceCall('translate', 'ask'"));
+  assert.ok(videoAsk.includes("serviceCall('translate', 'askBatch'"));
+  assert.ok(videoAsk.includes("serviceCall('media'"));
   assert.ok(videoAsk.includes('learnAnalyze'));
   const margin = readFileSync(path.join(root, 'extension/content/margin.js'), 'utf8');
   const pluginBus = readFileSync(path.join(root, 'extension/content/plugin-bus.js'), 'utf8');

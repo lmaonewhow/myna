@@ -6,7 +6,6 @@ import '../extension/content/annotation.css';
 import '../extension/content/brand.js';
 import '../extension/content/plugin-bus.js';
 import '../extension/content/float-guard.js';
-import '../extension/content/selection.js';
 import '../extension/content/annotation.js';
 import '../extension/content/notes.js';
 import '../extension/content/margin.js';

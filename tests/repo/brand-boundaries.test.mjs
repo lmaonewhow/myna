@@ -30,7 +30,7 @@ test('legacy product name is absent from user-facing extension and server code',
   const files = [
     'extension/background/consent.js',
     'extension/background/sw.js',
-    'extension/content/video-ask.js',
+    'entrypoints/content-shared/VideoAskIsland.vue',
     'extension/manifest.json',
     'extension/offscreen/offscreen.html',
     'extension/page/overlay.js',

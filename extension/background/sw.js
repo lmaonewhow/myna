@@ -407,15 +407,11 @@ async function cropShot(dataUrl, rect, viewport) {
 
 const REVIVE_FLAG = 'contentScriptsRevived';
 const CONTENT_SCRIPTS = [
-  'content/plugin-bus.js',
-  'content/float-guard.js',
-  'content/selection.js',
-  'content/annotation.js',
-  'content/video-ask.js',
-  'content/notes.js',
-  'content/margin.js',
+  'content-scripts/content.js',
+  'content-scripts/selection.js',
+  'content-scripts/video-ask.js',
 ];
-const CONTENT_STYLES = ['ui/ac-tokens.css', 'content/float-theme.css', 'content/annotation.css'];
+const CONTENT_STYLES = ['content-scripts/content.css'];
 
 // The dead scripts' DOM mounts survive on the page — drop our fixed-id
 // floaters so the revived scripts mount one copy each. The annotation layer
@@ -444,7 +440,7 @@ async function reviveContentScripts() {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: () => {
-          for (const el of document.querySelectorAll("[id^='agentbrowser-']")) {
+          for (const el of document.querySelectorAll("[id^='agentbrowser-'], [data-agentbrowser-ui]")) {
             if (el.id === 'agentbrowser-ann-layer') continue;
             el.remove();
           }
@@ -518,11 +514,7 @@ async function resolveMenuSelection(info, tab) {
       try {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id, frameIds: [frameId] },
-          files: ['content/selection.js'],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id, frameIds: [frameId] },
-          files: ['content/selection.css'],
+          files: ['content-scripts/selection.js'],
         });
       } catch (injectErr) {
         console.warn(

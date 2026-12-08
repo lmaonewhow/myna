@@ -10,6 +10,7 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   async main(ctx) {
     const ui = await mountVueIsland(ctx, 'myna-video-ask-ui', VideoAskIsland);
+    ui.shadowHost.dataset.agentbrowserUi = '1';
     document.addEventListener('fullscreenchange', () => {
       const host = document.fullscreenElement || document.body || document.documentElement;
       if (ui.shadowHost.parentNode !== host) host.appendChild(ui.shadowHost);
