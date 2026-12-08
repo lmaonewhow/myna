@@ -19,7 +19,11 @@ function api(): MynaI18nApi | null {
 }
 
 export const uiLang = ref<string>(api()?.lang?.() || 'en');
-api()?.onChange?.((l) => { uiLang.value = l; });
+export const uiOverride = ref<string>(api()?.override?.() || 'auto');
+api()?.onChange?.((l) => {
+  uiLang.value = l;
+  uiOverride.value = api()?.override?.() || 'auto';
+});
 
 export function t(key: string, vars?: Vars): string {
   void uiLang.value;
@@ -27,11 +31,11 @@ export function t(key: string, vars?: Vars): string {
 }
 
 export function languageOverride(): string {
-  void uiLang.value;
-  return api()?.override?.() || 'auto';
+  return uiOverride.value;
 }
 
 export function setLanguageOverride(value: string): void {
   api()?.setOverride?.(value);
   uiLang.value = api()?.lang?.() || uiLang.value;
+  uiOverride.value = api()?.override?.() || 'auto';
 }
