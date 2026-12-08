@@ -181,7 +181,11 @@ button {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  /* continue the status strip as one rounded header card instead of a
+     full-width band with a hard lower edge */
+  margin: 0 8px 8px;
   padding: 8px 14px 27px;
+  border-radius: 0 0 10px 10px;
   background: var(--ac-bg-2);
 }
 
