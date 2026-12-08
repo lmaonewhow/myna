@@ -73,7 +73,7 @@ export function createSession(name, ctx) {
           kind: "tool_use",
           id: "stub-tool-1",
           tool: "read_page",
-          label: "Reading the page",
+          label: "Invoked skill agentbrowser",
           args: { tabId: 1, mode: "text" },
         });
         await new Promise((resolve) => setTimeout(resolve, SEND_MS / 4));
@@ -84,7 +84,23 @@ export function createSession(name, ctx) {
           ok: true,
           summary: "Read example.com — 842 characters",
         });
-        await new Promise((resolve) => setTimeout(resolve, SEND_MS / 4));
+        emit({
+          kind: "tool_use",
+          id: "stub-tool-2",
+          tool: "bash",
+          label: "Ran myna",
+          args: { command: "myna read_page" },
+        });
+        emit({
+          kind: "tool_use",
+          id: "stub-tool-3",
+          tool: "tool",
+          label: "Invoked skill agentbrowser",
+          args: { skill: "agentbrowser" },
+        });
+        await new Promise((resolve) => setTimeout(resolve, SEND_MS / 8));
+        emit({ kind: "tool_result", id: "stub-tool-2", tool: "bash", ok: true, summary: "done" });
+        await new Promise((resolve) => setTimeout(resolve, SEND_MS / 8));
       }
       note(`done ${name} #${n}`);
       emit({ kind: "token", text: `stub reply ${n}. GOAL: NOT MET` });

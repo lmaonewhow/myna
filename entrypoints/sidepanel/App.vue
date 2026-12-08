@@ -113,6 +113,15 @@ function toolHeaderState(status: 'running' | 'done' | 'failed') {
   return 'output-error' as const
 }
 
+// Header titles stay one line: the human label carries the meaning, the tool
+// name only earns its prefix when it is a real tool identity — adapters that
+// report the generic fallback name "tool" would just add noise.
+function toolTitle(call: { tool: string, label?: string }) {
+  const generic = !call.tool || call.tool === 'tool'
+  if (generic) return call.label || call.tool
+  return call.label ? `${call.tool} · ${call.label}` : call.tool
+}
+
 // ---- composer expansion: long input earns a full-height editor ----
 const composerExpanded = ref(false)
 const composerLong = ref(false)
@@ -283,7 +292,7 @@ if (reduceMotion) {
                 <ToolHeader
                   type="dynamic-tool"
                   :tool-name="call.tool"
-                  :title="call.label ? `${call.tool} · ${call.label}` : undefined"
+                  :title="toolTitle(call)"
                   :state="toolHeaderState(call.status)"
                 />
                 <ToolContent v-if="call.args != null || call.summary">

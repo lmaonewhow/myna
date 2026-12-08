@@ -1072,7 +1072,8 @@ button {
 .message-bird {
   flex: none;
   align-self: flex-start;
-  margin-top: 3px;
+  /* center on the first content row (~20px line) rather than hanging low */
+  margin-top: 1px;
   opacity: 0.92;
 }
 

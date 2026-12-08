@@ -34,13 +34,13 @@ const derivedName = computed(() =>
     "
     v-bind="$attrs"
   >
-    <div class="flex items-center gap-2">
-      <WrenchIcon class="size-4 text-muted-foreground" />
-      <span class="font-medium text-sm">{{ props.title ?? derivedName }}</span>
-      <StatusBadge :state="props.state" />
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <WrenchIcon class="size-4 shrink-0 text-muted-foreground" />
+      <span class="truncate font-medium text-sm">{{ props.title ?? derivedName }}</span>
+      <StatusBadge class="shrink-0" :state="props.state" />
     </div>
     <ChevronDownIcon
-      class="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+      class="size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
     />
   </CollapsibleTrigger>
 </template>
