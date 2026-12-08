@@ -1,0 +1,37 @@
+// Typed Vue-friendly wrapper over the classic-script runtime in
+// extension/i18n.js. Entrypoints must import '../../extension/i18n.js' (or
+// '../extension/i18n.js') for side effects before this wrapper is used, so
+// globalThis.MynaI18n exists in the bundle. The uiLang ref makes t() reactive
+// in Vue templates: reading it here registers the dependency during render.
+import { ref } from 'vue';
+
+type Vars = Record<string, string | number>;
+interface MynaI18nApi {
+  t(key: string, vars?: Vars): string;
+  lang(): 'en' | 'zh' | string;
+  override(): string;
+  setOverride(value: string): void;
+  onChange(fn: (lang: string) => void): () => void;
+}
+
+function api(): MynaI18nApi | null {
+  return (globalThis as { MynaI18n?: MynaI18nApi }).MynaI18n || null;
+}
+
+export const uiLang = ref<string>(api()?.lang?.() || 'en');
+api()?.onChange?.((l) => { uiLang.value = l; });
+
+export function t(key: string, vars?: Vars): string {
+  void uiLang.value;
+  return api()?.t(key, vars) ?? key;
+}
+
+export function languageOverride(): string {
+  void uiLang.value;
+  return api()?.override?.() || 'auto';
+}
+
+export function setLanguageOverride(value: string): void {
+  api()?.setOverride?.(value);
+  uiLang.value = api()?.lang?.() || uiLang.value;
+}

@@ -126,15 +126,15 @@ const TOOLBAR_MENU_PARENT = 'sel-toolbar-slots';
 // pluginToolbar map; content side renders only enabled actions — ASK included,
 // nothing on the bar is mandatory.
 const TOOLBAR_SLOTS = [
-  ['core:ask', '问 AI'],
-  ['core:translate', '翻译'],
-  ['core:copy', '复制'],
-  ['core:speak', '朗读'],
-  ['core:dict', '词典'],
-  ['core:parse', '长难句'],
-  ['notes:hl', '🖌 高亮 (notes)'],
-  ['notes:annotate', '📝 批注 (notes)'],
-  ['notes:color', '🎨 高亮色 (notes)'],
+  ['core:ask', globalThis.MynaI18n.t('sw.menuAsk')],
+  ['core:translate', globalThis.MynaI18n.t('sw.menuTranslate')],
+  ['core:copy', globalThis.MynaI18n.t('sw.menuCopy')],
+  ['core:speak', globalThis.MynaI18n.t('sw.menuSpeak')],
+  ['core:dict', globalThis.MynaI18n.t('sw.menuDict')],
+  ['core:parse', globalThis.MynaI18n.t('sw.menuParse')],
+  ['notes:hl', globalThis.MynaI18n.t('sw.menuHighlight')],
+  ['notes:annotate', globalThis.MynaI18n.t('sw.menuAnnotate')],
+  ['notes:color', globalThis.MynaI18n.t('sw.menuHighlightColor')],
 ];
 const rightClickContexts = new Map(); // tabId -> {selection, timestamp}
 
@@ -171,7 +171,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: NOTES_MENU_ID,
-      title: `笔记侧边栏 ${BRAND.productName}`,
+      title: globalThis.MynaI18n.t('sw.menuSidebar', { product: BRAND.productName }),
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError
@@ -198,7 +198,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: TOOLBAR_MENU_PARENT,
-      title: '划词条显示',
+      title: globalThis.MynaI18n.t('sw.selectionPopover'),
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError

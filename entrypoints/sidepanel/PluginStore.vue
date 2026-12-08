@@ -11,6 +11,7 @@ import {
   XIcon,
 } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import { t } from '../../shared/i18n'
 import { createChromePluginPageBridge } from '../../shared/adapters/chrome-plugin-page-bridge'
 import { PLUGIN_CAPABILITY_REGISTRY, pluginCapability } from '../../shared/domain/plugins'
 import { useChatStore } from '../../shared/stores/chat'
@@ -152,10 +153,10 @@ function closeDetail() {
 </script>
 
 <template>
-  <section class="plugin-overlay plugin-store" aria-label="Plugin store">
+  <section class="plugin-overlay plugin-store" :aria-label="t('plugins.title')">
     <header class="plugin-header store-header">
       <div v-if="selectedPlugin" class="store-detail-title">
-        <button class="icon-button" type="button" aria-label="Back to plugins" @click="closeDetail">
+        <button class="icon-button" type="button" :aria-label="t('plugins.back')" @click="closeDetail">
           <ArrowLeftIcon :size="16" />
         </button>
         <div>
@@ -164,10 +165,10 @@ function closeDetail() {
         </div>
       </div>
       <div v-else>
-        <strong>Plugin store</strong>
-        <span>{{ activeCount }} active · {{ plugins.plugins.length }} installed</span>
+        <strong>{{ t('plugins.title') }}</strong>
+        <span>{{ t('plugins.stats', { active: activeCount, total: plugins.plugins.length }) }}</span>
       </div>
-      <button class="icon-button" type="button" aria-label="Close plugin store" @click="$emit('close')">
+      <button class="icon-button" type="button" :aria-label="t('plugins.closeStore')" @click="$emit('close')">
         <XIcon :size="16" />
       </button>
     </header>
@@ -175,16 +176,16 @@ function closeDetail() {
     <template v-if="!selectedPlugin">
       <div class="store-tabs" role="tablist" aria-label="Plugin store sections">
         <button type="button" :class="{ active: view === 'plugins' }" @click="view = 'plugins'">
-          Plugins
+          {{ t('plugins.plugins') }}
         </button>
         <button type="button" :class="{ active: view === 'apis' }" @click="view = 'apis'">
-          Capability APIs
+          {{ t('plugins.capabilityApis') }}
         </button>
       </div>
 
       <label class="store-search">
         <SearchIcon :size="14" />
-        <input v-model="query" type="search" placeholder="Search plugins, tools, and capabilities">
+        <input v-model="query" type="search" :placeholder="t('plugins.search')">
       </label>
     </template>
 
@@ -205,10 +206,10 @@ function closeDetail() {
         {{ plugins.error }}
       </p>
       <p v-if="!plugins.loaded" class="plugin-empty">
-        Loading plugins…
+        {{ t('plugins.loading') }}
       </p>
       <p v-else-if="!plugins.plugins.length" class="plugin-empty">
-        Plugins are available when the local hub is connected.
+        {{ t('plugins.hubRequired') }}
       </p>
 
       <template v-else-if="selectedPlugin">
@@ -219,9 +220,9 @@ function closeDetail() {
           <div class="detail-copy">
             <div class="detail-status-row">
               <span class="plugin-state" :class="{ on: selectedPlugin.enabled }">
-                {{ selectedPlugin.enabled ? 'Enabled' : 'Disabled' }}
+                {{ selectedPlugin.enabled ? t('plugins.enabled') : t('plugins.disabled') }}
               </span>
-              <span v-if="selectedPlugin.builtin" class="built-in-pill">Built in</span>
+              <span v-if="selectedPlugin.builtin" class="built-in-pill">{{ t('plugins.builtIn') }}</span>
             </div>
             <p>{{ selectedPlugin.description }}</p>
           </div>
@@ -231,7 +232,7 @@ function closeDetail() {
             type="button"
             role="switch"
             :aria-checked="selectedPlugin.enabled"
-            :aria-label="`${selectedPlugin.enabled ? 'Disable' : 'Enable'} ${selectedPlugin.name}`"
+            :aria-label="`${t(selectedPlugin.enabled ? 'plugins.disable' : 'plugins.enable')} ${selectedPlugin.name}`"
             @click="plugins.setEnabled(selectedPlugin.id, !selectedPlugin.enabled)"
           >
             <span />
@@ -239,7 +240,7 @@ function closeDetail() {
         </section>
 
         <section v-if="selectedPlugin.enabled && actionsForPlugin(selectedPlugin.id).length" class="detail-section">
-          <h3>Actions on this page</h3>
+          <h3>{{ t('plugins.actionsOnPage') }}</h3>
           <div class="plugin-actions detail-actions">
             <button
               v-for="action in actionsForPlugin(selectedPlugin.id)"
@@ -255,34 +256,34 @@ function closeDetail() {
         </section>
 
         <section class="detail-section">
-          <h3>Uses Myna APIs</h3>
+          <h3>{{ t('plugins.usesApis') }}</h3>
           <div v-if="selectedPlugin.capabilities.uses.length" class="capability-list">
             <article v-for="id in selectedPlugin.capabilities.uses" :key="id" class="capability-row">
-              <span class="capability-status" :class="capabilityDefinition(id)?.status || 'unknown'">
-                {{ capabilityDefinition(id)?.status || 'unknown' }}
+              <span class="capability-status" :class="capabilityDefinition(id)?.status || t('plugins.unknown')">
+                {{ capabilityDefinition(id)?.status || t('plugins.unknown') }}
               </span>
               <div>
                 <strong>{{ capabilityDefinition(id)?.name || id }}</strong>
-                <code>{{ capabilityDefinition(id)?.interface || 'Undeclared capability' }}</code>
+                <code>{{ capabilityDefinition(id)?.interface || t('plugins.undeclared') }}</code>
                 <p>{{ capabilityDefinition(id)?.description }}</p>
               </div>
             </article>
           </div>
           <p v-else class="detail-empty">
-            This plugin does not declare host API usage yet.
+            {{ t('plugins.noApiUsage') }}
           </p>
         </section>
 
         <section class="detail-section">
-          <h3>Provides to other plugins</h3>
+          <h3>{{ t('plugins.providesTo') }}</h3>
           <div v-if="selectedPlugin.capabilities.provides.length" class="capability-list">
             <article v-for="id in selectedPlugin.capabilities.provides" :key="id" class="capability-row">
-              <span class="capability-status" :class="capabilityDefinition(id)?.status || 'unknown'">
-                {{ capabilityDefinition(id)?.status || 'unknown' }}
+              <span class="capability-status" :class="capabilityDefinition(id)?.status || t('plugins.unknown')">
+                {{ capabilityDefinition(id)?.status || t('plugins.unknown') }}
               </span>
               <div>
                 <strong>{{ capabilityDefinition(id)?.name || id }}</strong>
-                <code>{{ capabilityDefinition(id)?.interface || 'Undeclared capability' }}</code>
+                <code>{{ capabilityDefinition(id)?.interface || t('plugins.undeclared') }}</code>
                 <p>{{ capabilityDefinition(id)?.description }}</p>
               </div>
             </article>
@@ -293,7 +294,7 @@ function closeDetail() {
         </section>
 
         <section class="detail-section">
-          <h3>Agent tools</h3>
+          <h3>{{ t('plugins.agentTools') }}</h3>
           <div v-if="selectedPlugin.tools.length" class="tool-token-list">
             <code v-for="tool in selectedPlugin.tools" :key="tool">{{ tool }}</code>
           </div>

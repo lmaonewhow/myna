@@ -306,7 +306,7 @@ export function capabilitiesFor(cfg) {
     adapters: [
       {
         name: `direct-${cfg.provider}`,
-        label: cfg.provider === 'openai' ? 'OpenAI 直连' : 'Anthropic 直连',
+        label: globalThis.MynaI18n.t(cfg.provider === 'openai' ? 'adapter.openaiDirect' : 'adapter.anthropicDirect'),
         models: [{ id: model, label: model }],
         defaultModel: model,
         ready: true,
