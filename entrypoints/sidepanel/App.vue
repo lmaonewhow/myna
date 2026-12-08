@@ -229,15 +229,32 @@ if (reduceMotion) {
 
     <Conversation v-if="chat.messages.length" class="conversation-region">
       <ConversationContent class="conversation-content">
+        <template v-for="message in chat.messages" :key="message.id">
+        <div v-if="message.role === 'system'" class="sys-chip">{{ message.text }}</div>
         <Message
-          v-for="message in chat.messages"
-          :key="message.id"
+          v-else
           :from="message.role"
         >
           <span v-if="message.role === 'assistant'" class="message-bird">
             <MynaBird state="idle" :size="20" still />
           </span>
           <MessageContent>
+            <details
+              v-if="message.thinking"
+              class="thinking-block"
+              :open="message.streaming === true"
+            >
+              <summary>
+                <span class="thinking-label" :class="{ shimmer: message.streaming && !message.text }">
+                  {{ message.streaming && !message.text ? t('panel.thinking') : t('panel.thoughtDone') }}
+                </span>
+                <span class="thinking-chevron" aria-hidden="true" />
+              </summary>
+              <div class="thinking-body">{{ message.thinking }}</div>
+            </details>
+            <div v-if="message.streaming && !message.text && !message.thinking" class="stream-skeleton" aria-hidden="true">
+              <span /><span /><span />
+            </div>
             <MessageResponse :content="message.text" />
             <div v-if="message.toolCalls?.length" class="tool-list">
               <span
@@ -251,6 +268,7 @@ if (reduceMotion) {
             </div>
           </MessageContent>
         </Message>
+        </template>
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>
@@ -279,7 +297,7 @@ if (reduceMotion) {
           </p>
         </template>
         <template v-else>
-          <h3 class="stage-title">
+          <h3 class="stage-title shimmer-text">
             {{ t('panel.stageConnecting') }}
           </h3>
           <p class="stage-hint static">

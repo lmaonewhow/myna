@@ -379,6 +379,9 @@
     'plugins.empty': 'No plugins yet',
     'plugins.unknown': 'unknown',
     'panel.mynaBird': 'Myna bird',
+    'panel.thinking': 'Thinking…',
+    'panel.thoughtDone': 'Thought',
+    'panel.reasoningShow': 'reasoning',
     'panel.language': 'Language',
     'panel.languageAuto': 'Auto',
   };
@@ -746,6 +749,9 @@
     'plugins.empty': '暂无插件',
     'plugins.unknown': '未知',
     'panel.mynaBird': '小八',
+    'panel.thinking': '思考中…',
+    'panel.thoughtDone': '思考完成',
+    'panel.reasoningShow': '思考过程',
     'panel.language': '语言',
     'panel.languageAuto': '自动',
   };

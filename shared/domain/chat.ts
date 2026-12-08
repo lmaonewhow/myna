@@ -24,6 +24,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
   text: string;
   streaming?: boolean;
+  thinking?: string;
   toolCalls?: ToolCallView[];
 }
 
@@ -78,8 +79,17 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
       return updateActiveAssistant(state, (message) => ({ ...message, text: message.text + text }));
     }
     case 'thinking': {
-      const text = String(event.text ?? '').trim();
-      return text ? appendSystem(state, `thinking: ${text}`) : state;
+      // thinking belongs to the active assistant turn as structured data — the
+      // panel renders it as a collapsible reasoning element, never as raw
+      // 'thinking: …' message text (that leaked implementation detail shipped
+      // once; tests/repo/chat-domain guards the regression).
+      const text = String(event.text ?? '');
+      if (!text.trim()) return state;
+      if (!state.activeAssistantId) return appendSystem(state, text.trim());
+      return updateActiveAssistant(state, (message) => ({
+        ...message,
+        thinking: (message.thinking ?? '') + text,
+      }));
     }
     case 'info': {
       const text = String(event.message ?? '').trim();
