@@ -100,6 +100,7 @@ export function createSession(name, ctx) {
         });
         await new Promise((resolve) => setTimeout(resolve, SEND_MS / 8));
         emit({ kind: "tool_result", id: "stub-tool-2", tool: "bash", ok: true, summary: "done" });
+        emit({ kind: "tool_result", id: "stub-tool-3", tool: "tool", ok: true, summary: "skill invoked" });
         await new Promise((resolve) => setTimeout(resolve, SEND_MS / 8));
       }
       note(`done ${name} #${n}`);

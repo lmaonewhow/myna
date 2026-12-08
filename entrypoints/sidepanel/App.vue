@@ -55,6 +55,7 @@ import { useChatStore } from '../../shared/stores/chat'
 import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
+import WorkSummary from './WorkSummary.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -284,7 +285,12 @@ if (reduceMotion) {
                 {{ t('panel.thinking') }}
               </Shimmer>
             </div>
-            <div v-if="message.toolCalls?.length" class="tool-list">
+            <WorkSummary
+              v-if="message.toolCalls?.length"
+              class="tool-list"
+              :tool-calls="message.toolCalls"
+              :active="message.streaming === true"
+            >
               <Tool
                 v-for="(call, index) in message.toolCalls"
                 :key="call.id || `${call.tool}-${index}`"
@@ -304,7 +310,7 @@ if (reduceMotion) {
                   />
                 </ToolContent>
               </Tool>
-            </div>
+            </WorkSummary>
             <MessageResponse :content="message.text" />
           </MessageContent>
         </Message>

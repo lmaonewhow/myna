@@ -394,6 +394,8 @@
     'panel.toolDenied': 'Denied',
     'panel.toolParams': 'Parameters',
     'panel.toolResult': 'Result',
+    'panel.worked': 'Worked',
+    'panel.workedDuration': 'Worked for {seconds}s',
   };
 
   const ZH = {
@@ -774,6 +776,8 @@
     'panel.toolDenied': '已拒绝',
     'panel.toolParams': '参数',
     'panel.toolResult': '结果',
+    'panel.worked': '已完成工作',
+    'panel.workedDuration': '工作了 {seconds} 秒',
   };
 
   const DICTS = { en: EN, zh: ZH };

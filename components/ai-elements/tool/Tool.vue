@@ -13,8 +13,9 @@ const props = defineProps<Props>()
 </script>
 
 <template>
+  <!-- quiet GPT-style line: no card chrome, the row itself is the affordance -->
   <Collapsible
-    :class="cn('group not-prose mb-4 w-full rounded-md border', props.class)"
+    :class="cn('group not-prose w-full', props.class)"
     v-bind="$attrs"
   >
     <slot />
