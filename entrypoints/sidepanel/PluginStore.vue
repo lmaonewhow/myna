@@ -11,7 +11,7 @@ import {
   XIcon,
 } from '@lucide/vue'
 import { computed, ref } from 'vue'
-import { t } from '../../shared/i18n'
+import { t, localizedData } from '../../shared/i18n'
 import { createChromePluginPageBridge } from '../../shared/adapters/chrome-plugin-page-bridge'
 import { PLUGIN_CAPABILITY_REGISTRY, pluginCapability } from '../../shared/domain/plugins'
 import { useChatStore } from '../../shared/stores/chat'
@@ -148,7 +148,7 @@ function closeDetail() {
           <ArrowLeftIcon :size="16" />
         </button>
         <div>
-          <strong>{{ selectedPlugin.name }}</strong>
+          <strong>{{ localizedData(selectedPlugin.zh?.name, selectedPlugin.name) }}</strong>
           <span>v{{ selectedPlugin.version }} · {{ categoryLabel(selectedPlugin.category) }}</span>
         </div>
       </div>
@@ -212,7 +212,7 @@ function closeDetail() {
               </span>
               <span v-if="selectedPlugin.builtin" class="built-in-pill">{{ t('plugins.builtIn') }}</span>
             </div>
-            <p>{{ selectedPlugin.description }}</p>
+            <p>{{ localizedData(selectedPlugin.zh?.description, selectedPlugin.description) }}</p>
           </div>
           <button
             class="plugin-switch"
@@ -326,10 +326,10 @@ function closeDetail() {
           </div>
           <div class="plugin-main">
             <div class="plugin-title-row">
-              <strong>{{ plugin.name }}</strong>
+              <strong>{{ localizedData(plugin.zh?.name, plugin.name) }}</strong>
               <span v-if="plugin.builtin">{{ t('plugins.builtIn') }}</span>
             </div>
-            <p>{{ plugin.description }}</p>
+            <p>{{ localizedData(plugin.zh?.description, plugin.description) }}</p>
             <div v-if="capabilityBadges(plugin).length" class="capability-badges">
               <span v-for="badge in capabilityBadges(plugin)" :key="badge">{{ badge }}</span>
             </div>

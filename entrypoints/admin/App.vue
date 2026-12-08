@@ -4,7 +4,7 @@ import {
   Activity, Cpu, Database, FileJson, Globe, KeyRound, LayoutGrid, Monitor,
   NotebookText, Puzzle, Settings, Languages,
 } from '@lucide/vue';
-import { t, languageOverride, setLanguageOverride } from '../../shared/i18n';
+import { t, languageOverride, setLanguageOverride, localizedData } from '../../shared/i18n';
 
 type AnyObj = Record<string, any>;
 
@@ -324,10 +324,10 @@ onUnmounted(() => { window.removeEventListener('hashchange', applyHash); clearIn
         <div class="chead"><div class="ic"><Puzzle :size="17" /></div><div class="t">{{ t('adm.view.plugins') }}</div><div class="h">{{ t('adm.enabledOf', { on: enabledPlugins(), total: state?.plugins?.length || 0 }) }}</div></div>
         <div class="cdesc">{{ t('adm.sub.plugins') }}</div><div class="cbody">
           <div v-for="p in state?.plugins || []" :key="p.id" class="plug"><div>
-            <div class="pname">{{ p.name }} <span class="pmeta">v{{ p.version }}{{ p.builtin ? ' · ' + t('adm.builtin') : '' }}</span></div>
-            <div class="pdesc">{{ p.description }}</div><div class="ptools">{{ (p.tools || []).join(', ') || t('adm.noTools') }}</div>
+            <div class="pname">{{ localizedData(p.zh?.name, p.name) }} <span class="pmeta">v{{ p.version }}{{ p.builtin ? ' · ' + t('adm.builtin') : '' }}</span></div>
+            <div class="pdesc">{{ localizedData(p.zh?.description, p.description) }}</div><div class="ptools">{{ (p.tools || []).join(', ') || t('adm.noTools') }}</div>
             <div v-if="p.ui?.palette && Object.keys(p.ui.palette).length" class="ppal">
-              <label v-for="(hex,name) in p.ui.palette" :key="name" class="psw" :title="`${p.ui.paletteNames?.[name] || name} · ${hex}`"><input type="color" :value="/^#[0-9a-f]{6}$/i.test(hex)?hex:'#000000'" @change="savePalette(p,String(name),($event.target as HTMLInputElement).value)">{{ p.ui.paletteNames?.[name] || name }}</label>
+              <label v-for="(hex,name) in p.ui.palette" :key="name" class="psw" :title="`${localizedData(p.zh?.paletteNames?.[name], p.ui.paletteNames?.[name] || name)} · ${hex}`"><input type="color" :value="/^#[0-9a-f]{6}$/i.test(hex)?hex:'#000000'" @change="savePalette(p,String(name),($event.target as HTMLInputElement).value)">{{ localizedData(p.zh?.paletteNames?.[name], p.ui.paletteNames?.[name] || name) }}</label>
               <template v-if="pluginCustom(p)"><span class="pcustom">{{ t('adm.custom') }}</span><button class="preset" @click="resetPalette(p)">{{ t('adm.reset') }}</button></template>
             </div>
             <pre v-if="promptOpen[p.id]" class="pview">{{ p.prompt || t('adm.noPrompt') }}</pre>

@@ -46,10 +46,20 @@ export function t(key: string, vars?: Vars): string {
   // uiLang.value must be a genuine input to the computation: a bare `void
   // uiLang.value` dependency read is stripped as side-effect-free dead code by
   // production minification, which leaves computed() consumers permanently
-  // cached in the first-render language.
-  if (rt.tIn) return rt.tIn(uiLang.value, key, vars);
-  void uiLang.value;
-  return rt.t(key, vars);
+  // cached in the first-render language. Runtime and wrapper ship together,
+  // so tIn always exists — there is deliberately no void-read fallback.
+  if (!rt.tIn) return rt.t(key, vars);
+  return rt.tIn(uiLang.value, key, vars);
+}
+
+// Plugin manifests carry an optional zh block ({ name, description,
+// paletteNames }) — data-level localization, separate from UI copy keys.
+// Pick the variant for the active language, falling back to the canonical
+// English field. Reactive through uiLang like t().
+export function localizedData<T>(zhValue: T | undefined, fallback: T): T {
+  // the comparison is a genuine uiLang read, so the dependency survives
+  // minification — no void-read needed (see tests/repo/i18n-consistency)
+  return (uiLang.value === 'zh' && zhValue != null && zhValue !== '') ? zhValue : fallback;
 }
 
 export function languageOverride(): string {
