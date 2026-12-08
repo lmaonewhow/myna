@@ -813,6 +813,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
       console.warn('[agentbrowser] hub reconnect failed', err);
     });
   }
+  // Language choice follows the user across surfaces: the hub serves it in
+  // admin state so the console renders in the same language as the panel.
+  if (area === 'local' && changes.uiLanguage && hubConnected) {
+    sendToOffscreen({
+      target: 'offscreen',
+      cmd: 'send',
+      payload: { type: 'ui_language', lang: changes.uiLanguage.newValue || 'auto' },
+    });
+  }
   // Direct-mode toggle: flip the reported status + capabilities live.
   if (area === 'local' && changes.abDirect) {
     direct.config().then((cfg) => {
@@ -1143,10 +1152,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       for (const done of hubConnectWaiters) done();
       hubConnectWaiters.clear();
       browserIdentity().then((browser) => {
-        sendToOffscreen({
-          target: 'offscreen',
-          cmd: 'send',
-          payload: { type: 'hello', role: 'extension', version: '1.0.0', browser },
+        chrome.storage.local.get({ uiLanguage: 'auto' }, (res) => {
+          sendToOffscreen({
+            target: 'offscreen',
+            cmd: 'send',
+            payload: { type: 'hello', role: 'extension', version: '1.0.0', browser, uiLanguage: res?.uiLanguage || 'auto' },
+          });
         });
       });
     }

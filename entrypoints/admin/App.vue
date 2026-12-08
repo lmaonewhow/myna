@@ -145,8 +145,16 @@ async function loadNotes() {
   const r = await api('notes?' + q.toString());
   if (!r.error) notes.value = r;
 }
+let langSynced = false;
 async function refresh() {
   state.value = await api('state');
+  if (!langSynced && state.value?.uiLanguage && !localStorage.getItem('uiLanguage')) {
+    langSynced = true;
+    setLanguageOverride(state.value.uiLanguage);
+    // following the extension must not pin the console: only an explicit
+    // click on the segment control may persist a console-local override
+    localStorage.removeItem('uiLanguage');
+  }
   syncForms();
   await loadNotes();
 }
@@ -346,8 +354,8 @@ onUnmounted(() => { window.removeEventListener('hashchange', applyHash); clearIn
         <div class="cdesc">{{ t('adm.remoteDesc') }}</div>
         <div class="cbody"><div class="row">
           <label><input v-model="remote.enabled" type="checkbox"> {{ t('adm.enabled') }}</label><label>{{ t('adm.port') }}</label><input v-model="remote.port" type="text" style="width:60px"><label>{{ t('adm.host') }}</label><input v-model="remote.host" type="text" :placeholder="t('adm.autoHost')" style="width:150px"><button @click="saveRemote">{{ t('adm.save') }}</button><button class="ghost" @click="rotateToken">{{ t('adm.rotateToken') }}</button>
-        </div><div class="row" style="margin-top:8px"><label>allowTools</label><input v-model="remote.allowTools" type="text" :placeholder="t('adm.toolsPh')" style="flex:1"></div>
-        <div class="row" style="margin-top:8px"><label>allowPlugins</label><input v-model="remote.allowPlugins" type="text" :placeholder="t('adm.pluginsPh')" style="flex:1"></div>
+        </div><div class="kvrow"><label>allowTools</label><input v-model="remote.allowTools" type="text" :placeholder="t('adm.toolsPh')"></div>
+        <div class="kvrow"><label>allowPlugins</label><input v-model="remote.allowPlugins" type="text" :placeholder="t('adm.pluginsPh')"></div>
         <div style="margin-top:10px;font-family:monospace;font-size:11.5px;word-break:break-all">{{ state?.remote?.tokenSet ? t('adm.clientsUse') + ` ws://${state.remote.host || '<tailscale ip>'}:${remote.port || 9011}/?token=${state.remote.token}` : t('adm.tokenGen') }}</div></div>
       </div></section>
 

@@ -186,6 +186,11 @@ pre{background:var(--ac-bg-2);border:1px solid var(--line);border-radius:var(--a
 .langseg button:hover{background:transparent;color:var(--ink)}
 .langseg button.active{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(20,30,25,.14)}
 
+/* remote view: key=value rows never clip the input */
+.kvrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.kvrow label{flex:none;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.kvrow input{flex:1;min-width:0}
+
 /* api keys: one aligned row per provider — name / status / input / actions */
 .keylist{display:flex;flex-direction:column}
 .keyrow{display:grid;grid-template-columns:minmax(130px,170px) auto minmax(160px,1fr) auto auto;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ac-border-soft)}
