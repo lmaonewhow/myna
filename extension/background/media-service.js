@@ -3,6 +3,7 @@
 // it must open the panel inside the user's click gesture.
 import * as subtitle from './subtitle.js';
 import { registerService } from './plugin-services.js';
+import '../content/i18n.js';
 
 const mediaDlTabs = new Map(); // download id -> {tabId,timer}
 const learnChats = new Map(); // chatId -> {tabId}

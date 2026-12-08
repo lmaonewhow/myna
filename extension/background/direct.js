@@ -6,6 +6,7 @@
 // panel renders a direct turn exactly like a hubbed one.
 
 import { DIRECT_TOOLS } from './direct-schema.js';
+import '../content/i18n.js';
 
 const MAX_TOOL_ITERATIONS = 8;
 const MAX_TEXT = 8000;
