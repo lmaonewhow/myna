@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PromptInputMessage } from '@/components/ai-elements/prompt-input'
 import type { MynaBirdState } from './MynaBird.vue'
-import { GlobeIcon, Maximize2Icon, Minimize2Icon, MoreHorizontalIcon } from '@lucide/vue'
+import { BrainIcon, GlobeIcon, Maximize2Icon, Minimize2Icon, MoreHorizontalIcon } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   DropdownMenu,
@@ -25,6 +25,19 @@ import {
   MessageContent,
   MessageResponse,
 } from '@/components/ai-elements/message'
+import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from '@/components/ai-elements/reasoning'
+import { Shimmer } from '@/components/ai-elements/shimmer'
+import {
+  Tool,
+  ToolContent,
+  ToolHeader,
+  ToolInput,
+  ToolOutput,
+} from '@/components/ai-elements/tool'
 import {
   PromptInput,
   PromptInputActionAddAttachments,
@@ -91,6 +104,13 @@ function handleSubmit(message: PromptInputMessage) {
 
 function handlePromptError(error: { code: string, message: string }) {
   console.warn('[myna] prompt input rejected', error)
+}
+
+// Domain tool status → AI SDK tool part state expected by the Tool elements.
+function toolHeaderState(status: 'running' | 'done' | 'failed') {
+  if (status === 'running') return 'input-available' as const
+  if (status === 'done') return 'output-available' as const
+  return 'output-error' as const
 }
 
 // ---- composer expansion: long input earns a full-height editor ----
@@ -239,33 +259,44 @@ if (reduceMotion) {
             <MynaBird state="idle" :size="20" still />
           </span>
           <MessageContent>
-            <details
+            <Reasoning
               v-if="message.thinking"
-              class="thinking-block"
-              :open="message.streaming === true"
+              :is-streaming="message.streaming === true && !message.text"
             >
-              <summary>
-                <span class="thinking-label" :class="{ shimmer: message.streaming && !message.text }">
-                  {{ message.streaming && !message.text ? t('panel.thinking') : t('panel.thoughtDone') }}
-                </span>
-                <span class="thinking-chevron" aria-hidden="true" />
-              </summary>
-              <div class="thinking-body">{{ message.thinking }}</div>
-            </details>
-            <div v-if="message.streaming && !message.text && !message.thinking" class="stream-skeleton" aria-hidden="true">
-              <span /><span /><span />
+              <ReasoningTrigger />
+              <ReasoningContent :content="message.thinking" />
+            </Reasoning>
+            <div
+              v-else-if="message.streaming && !message.text"
+              class="reasoning-waiting"
+            >
+              <BrainIcon class="size-4" />
+              <Shimmer :duration="1">
+                {{ t('panel.thinking') }}
+              </Shimmer>
             </div>
-            <MessageResponse :content="message.text" />
             <div v-if="message.toolCalls?.length" class="tool-list">
-              <span
+              <Tool
                 v-for="(call, index) in message.toolCalls"
                 :key="call.id || `${call.tool}-${index}`"
-                class="tool-pill"
-                :class="call.status"
               >
-                {{ call.tool }}<template v-if="call.label"> · {{ call.label }}</template>
-              </span>
+                <ToolHeader
+                  type="dynamic-tool"
+                  :tool-name="call.tool"
+                  :title="call.label ? `${call.tool} · ${call.label}` : undefined"
+                  :state="toolHeaderState(call.status)"
+                />
+                <ToolContent v-if="call.args != null || call.summary">
+                  <ToolInput v-if="call.args != null" :input="call.args" />
+                  <ToolOutput
+                    v-if="call.summary"
+                    :output="call.status === 'failed' ? undefined : call.summary"
+                    :error-text="call.status === 'failed' ? call.summary : undefined"
+                  />
+                </ToolContent>
+              </Tool>
             </div>
+            <MessageResponse :content="message.text" />
           </MessageContent>
         </Message>
         </template>
@@ -297,8 +328,10 @@ if (reduceMotion) {
           </p>
         </template>
         <template v-else>
-          <h3 class="stage-title shimmer-text">
-            {{ t('panel.stageConnecting') }}
+          <h3 class="stage-title">
+            <Shimmer as="span" :duration="1.6">
+              {{ t('panel.stageConnecting') }}
+            </Shimmer>
           </h3>
           <p class="stage-hint static">
             {{ t('panel.stageHubHint') }}

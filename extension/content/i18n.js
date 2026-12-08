@@ -384,6 +384,16 @@
     'panel.reasoningShow': 'reasoning',
     'panel.language': 'Language',
     'panel.languageAuto': 'Auto',
+    'panel.thoughtDuration': 'Thought for {seconds}s',
+    'panel.toolPending': 'Pending',
+    'panel.toolRunning': 'Running',
+    'panel.toolAwaitingApproval': 'Awaiting approval',
+    'panel.toolResponded': 'Responded',
+    'panel.toolCompleted': 'Completed',
+    'panel.toolError': 'Error',
+    'panel.toolDenied': 'Denied',
+    'panel.toolParams': 'Parameters',
+    'panel.toolResult': 'Result',
   };
 
   const ZH = {
@@ -754,6 +764,16 @@
     'panel.reasoningShow': '思考过程',
     'panel.language': '语言',
     'panel.languageAuto': '自动',
+    'panel.thoughtDuration': '思考了 {seconds} 秒',
+    'panel.toolPending': '等待中',
+    'panel.toolRunning': '执行中',
+    'panel.toolAwaitingApproval': '等待批准',
+    'panel.toolResponded': '已响应',
+    'panel.toolCompleted': '已完成',
+    'panel.toolError': '出错',
+    'panel.toolDenied': '已拒绝',
+    'panel.toolParams': '参数',
+    'panel.toolResult': '结果',
   };
 
   const DICTS = { en: EN, zh: ZH };

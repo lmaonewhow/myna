@@ -48,18 +48,44 @@ export function createSession(name, ctx) {
       note(`send ${name} #${n}`);
       aborted = false;
       emit({ kind: "status", state: "thinking", label: "stub" });
+      // STUB_RICH=1 exercises the streaming-element UI: structured thinking,
+      // a tool round trip, then the answer — spread across the send window so
+      // mid-stream screenshots catch each stage.
+      const rich = process.env.STUB_RICH === "1";
+      if (rich) {
+        emit({ kind: "thinking", text: "Let me look at the page first. " });
+      }
       await new Promise((resolve, reject) => {
         rejectCurrent = reject;
         const t = setTimeout(() => {
           rejectCurrent = null;
           resolve();
-        }, SEND_MS);
+        }, rich ? SEND_MS / 2 : SEND_MS);
         if (aborted) {
           clearTimeout(t);
           rejectCurrent = null;
           reject(new Error("aborted"));
         }
       });
+      if (rich) {
+        emit({ kind: "thinking", text: "The answer is in the main headline." });
+        emit({
+          kind: "tool_use",
+          id: "stub-tool-1",
+          tool: "read_page",
+          label: "Reading the page",
+          args: { tabId: 1, mode: "text" },
+        });
+        await new Promise((resolve) => setTimeout(resolve, SEND_MS / 4));
+        emit({
+          kind: "tool_result",
+          id: "stub-tool-1",
+          tool: "read_page",
+          ok: true,
+          summary: "Read example.com — 842 characters",
+        });
+        await new Promise((resolve) => setTimeout(resolve, SEND_MS / 4));
+      }
       note(`done ${name} #${n}`);
       emit({ kind: "token", text: `stub reply ${n}. GOAL: NOT MET` });
       emit({

@@ -16,6 +16,7 @@ export interface ToolCallView {
   tool: string;
   label?: string;
   status: 'running' | 'done' | 'failed';
+  args?: unknown;
   summary?: string;
 }
 
@@ -106,6 +107,7 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
             tool,
             label: typeof event.label === 'string' ? event.label : undefined,
             status: 'running',
+            args: event.args,
           },
         ],
       }));
