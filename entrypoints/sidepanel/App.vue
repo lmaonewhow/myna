@@ -44,12 +44,14 @@ import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
+import SettingsPanel from './SettingsPanel.vue'
 
 const chat = useChatStore()
 const plugins = usePluginStore()
 const transport = createChromeHubTransport()
 const tabContext = createChromeTabContextSource()
 const pluginsOpen = ref(false)
+const settingsOpen = ref(false)
 
 onMounted(() => {
   plugins.attach(transport)
@@ -186,6 +188,9 @@ if (reduceMotion) {
           </DropdownMenuItem>
           <DropdownMenuItem @select="pluginsOpen = true">
             {{ t('panel.pluginStore') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="settingsOpen = true">
+            {{ t('settings.title') }}
           </DropdownMenuItem>
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
@@ -347,5 +352,6 @@ if (reduceMotion) {
     </footer>
 
     <PluginStore v-if="pluginsOpen" @close="pluginsOpen = false" />
+    <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
   </div>
 </template>
