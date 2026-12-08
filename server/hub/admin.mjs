@@ -4,16 +4,41 @@
 // (plugin toggles, translate config, keys, adapter/model). Localhost-only:
 // the hub binds 127.0.0.1, same trust level as the WS port itself.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PAGE = readFileSync(path.join(__dirname, "admin.html"), "utf8");
+const LEGACY_PAGE = readFileSync(path.join(__dirname, "admin.html"), "utf8");
+const ADMIN_BUILD_DIR = path.join(__dirname, "../../.output/chrome-mv3");
+const ADMIN_VUE_PAGE = path.join(ADMIN_BUILD_DIR, "admin.html");
 const LOGO = readFileSync(path.join(__dirname, "../../extension/icons/icon-128.png"));
 // shared design tokens — single source, also injected by the extension manifest
 const TOKENS_CSS = readFileSync(path.join(__dirname, "../../extension/ui/ac-tokens.css"), "utf8");
 const MAX_BODY = 256 * 1024;
+
+function contentType(file) {
+  if (file.endsWith(".js")) return "text/javascript; charset=utf-8";
+  if (file.endsWith(".css")) return "text/css; charset=utf-8";
+  if (file.endsWith(".map")) return "application/json; charset=utf-8";
+  return "application/octet-stream";
+}
+
+function builtAssetPath(pathname) {
+  const m = pathname.match(/^\/(?:admin\/)?(chunks|assets)\/([A-Za-z0-9._-]+)$/);
+  if (!m) return null;
+  const file = path.join(ADMIN_BUILD_DIR, m[1], m[2]);
+  return existsSync(file) ? file : null;
+}
+
+function adminPage() {
+  if (existsSync(ADMIN_VUE_PAGE)) {
+    return readFileSync(ADMIN_VUE_PAGE, "utf8")
+      .replaceAll("\"/chunks/", "\"/admin/chunks/")
+      .replaceAll("\"/assets/", "\"/admin/assets/");
+  }
+  return LEGACY_PAGE;
+}
 
 function json(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -56,6 +81,12 @@ function readBody(req) {
 export function createAdminHandler(ctx) {
   return async function handle(req, res) {
     const url = new URL(req.url || "/", "http://localhost");
+    const asset = req.method === "GET" ? builtAssetPath(url.pathname) : null;
+    if (asset) {
+      res.writeHead(200, { "content-type": contentType(asset), "cache-control": "public, max-age=3600" });
+      res.end(readFileSync(asset));
+      return;
+    }
     if (req.method === "GET" && url.pathname === "/admin/ac-tokens.css") {
       res.writeHead(200, { "content-type": "text/css; charset=utf-8" });
       res.end(TOKENS_CSS);
@@ -68,7 +99,7 @@ export function createAdminHandler(ctx) {
     }
     if (req.method === "GET" && (url.pathname === "/admin" || url.pathname === "/admin/")) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(PAGE);
+      res.end(adminPage());
       return;
     }
     if (req.method === "GET" && url.pathname === "/admin/api/state") {

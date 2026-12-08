@@ -36,6 +36,7 @@ test('WXT build emits pages and raw compatibility assets used by the legacy syst
     'background.js',
     'offscreen.html',
     'sidepanel.html',
+    'admin.html',
     'content-scripts/content.js',
     'content-scripts/content.css',
     'content/plugin-bus.js',
@@ -58,6 +59,18 @@ test('WXT build emits pages and raw compatibility assets used by the legacy syst
     assert.ok(existsSync(asset(rel)), `missing build asset ${rel}`);
   }
 });
+test('Vue admin console build emits servable assets', () => {
+  const html = readFileSync(asset('admin.html'), 'utf8');
+  assert.ok(html.includes('Myna Console'));
+  const js = html.match(/src="\/(chunks\/[^"]+\.js)"/);
+  const css = html.match(/href="\/(assets\/[^"]+\.css)"/);
+  assert.ok(js, 'admin js chunk missing');
+  assert.ok(css, 'admin css asset missing');
+  assert.ok(existsSync(asset(js[1])), `missing ${js[1]}`);
+  assert.ok(existsSync(asset(css[1])), `missing ${css[1]}`);
+  assert.ok(!html.includes('/admin/api/state'));
+});
+
 
 test('generated service worker uses WXT output paths', () => {
   const background = readFileSync(asset('background.js'), 'utf8');

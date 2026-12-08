@@ -100,6 +100,7 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['extension/content/margin.js', 9],
     ['extension/content/notes.js', 7],
     ['extension/content/selection.js', 8],
+    ['entrypoints/admin/App.vue', 6],
     ['extension/icons/make-icons.mjs', 1],
     ['extension/page/subtitle-engine.js', 2],
     ['extension/ui/ac-tokens.css', 16],
