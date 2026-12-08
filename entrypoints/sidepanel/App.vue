@@ -44,6 +44,7 @@ import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
 import TurnSteps from './TurnSteps.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -54,6 +55,7 @@ const transport = createChromeHubTransport()
 const tabContext = createChromeTabContextSource()
 const pluginsOpen = ref(false)
 const settingsOpen = ref(false)
+const historyOpen = ref(false)
 
 onMounted(() => {
   plugins.attach(transport)
@@ -184,6 +186,9 @@ if (reduceMotion) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem @select="chat.newChat">
             {{ t('panel.newChat') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="historyOpen = true">
+            {{ t('panel.history') }}
           </DropdownMenuItem>
           <DropdownMenuItem :disabled="!chat.currentTab" @select="chat.toggleCurrentTabIncluded">
             {{ chat.currentTabIncluded ? t('panel.excludeTab') : t('panel.includeTab') }}
@@ -362,6 +367,7 @@ if (reduceMotion) {
       </PromptInput>
     </footer>
 
+    <HistoryPanel v-if="historyOpen" @close="historyOpen = false" />
     <PluginStore v-if="pluginsOpen" @close="pluginsOpen = false" />
     <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
   </div>

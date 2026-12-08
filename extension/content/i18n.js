@@ -396,6 +396,9 @@
     'panel.toolResult': 'Result',
     'panel.worked': 'Worked',
     'panel.workedDuration': 'Worked for {seconds}s',
+    'panel.history': 'History',
+    'panel.historyEmpty': 'No conversations yet',
+    'panel.historyUntitled': 'Untitled conversation',
   };
 
   const ZH = {
@@ -778,6 +781,9 @@
     'panel.toolResult': '结果',
     'panel.worked': '已完成工作',
     'panel.workedDuration': '工作了 {seconds} 秒',
+    'panel.history': '历史对话',
+    'panel.historyEmpty': '暂无历史对话',
+    'panel.historyUntitled': '未命名对话',
   };
 
   const DICTS = { en: EN, zh: ZH };
