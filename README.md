@@ -9,7 +9,7 @@ logged-in browser through trusted CDP input — now with point-and-ask
 on any page selection.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](extension/manifest.json)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](wxt.config.ts)
 [![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-22C55E.svg)](server/package.json)
 [![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-22C55E.svg)](PROTOCOL.md)
 
@@ -118,21 +118,33 @@ content script travel content-script → service worker →
 - Node.js 20.11 or newer
 - At least one backend: a coding CLI on your `PATH`, or an Anthropic/OpenAI API key
 
-**1 · Start the hub**
+**1 · Install dependencies and build the extension**
 
 ```bash
-git clone https://github.com/lucgray/agentbrowser.git
-cd agentbrowser/server
+git clone https://github.com/lucgray/myna.git
+cd myna
 npm install
-npm start          # listens on ws://127.0.0.1:9010
+npm --prefix server install
+npm run build:extension
 ```
 
-**2 · Load the extension**
+**2 · Start the hub**
+
+```bash
+npm --prefix server start   # listens on ws://127.0.0.1:9010
+```
+
+**3 · Load the extension**
 
 1. Open `chrome://extensions` and enable Developer mode.
-2. Load unpacked, and select the `extension/` directory of this repo.
+2. Load unpacked, and select the `.output/chrome-mv3/` directory produced by
+   `npm run build:extension`.
 3. Click the Myna toolbar icon. The side panel opens; the status dot
    turns green when the hub is reachable.
+
+> Do **not** load the repository's `extension/` directory. It is a source-asset
+> directory used by the WXT build, not the built extension. Loading it opens
+> the legacy UI and stale content scripts.
 
 > **Packaged-app windows** — a site installed as an Edge/PWA-style app has no
 > extensions rail, so the side panel can't open there. Myna detects

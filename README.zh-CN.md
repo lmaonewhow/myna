@@ -8,7 +8,7 @@
 **真实登录态**的浏览器——现在更支持对页面选中文本直接提问。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](extension/manifest.json)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3-22C55E.svg)](wxt.config.ts)
 [![Node ≥ 20.11](https://img.shields.io/badge/Node-%E2%89%A5%2020.11-22C55E.svg)](server/package.json)
 [![Protocol v1.8](https://img.shields.io/badge/Protocol-v1.8-22C55E.svg)](PROTOCOL.md)
 
@@ -115,20 +115,31 @@ script 捕获的选中文本按 content script → service worker →
 - Node.js 20.11+
 - 至少一个后端：`PATH` 上的编码 CLI，或 Anthropic/OpenAI API key
 
-**1 · 启动 hub**
+**1 · 安装依赖并构建扩展**
 
 ```bash
-git clone https://github.com/lucgray/agentbrowser.git
-cd agentbrowser/server
+git clone https://github.com/lucgray/myna.git
+cd myna
 npm install
-npm start          # 监听 ws://127.0.0.1:9010
+npm --prefix server install
+npm run build:extension
 ```
 
-**2 · 加载扩展**
+**2 · 启动 hub**
+
+```bash
+npm --prefix server start   # 监听 ws://127.0.0.1:9010
+```
+
+**3 · 加载扩展**
 
 1. 打开 `chrome://extensions`，开启开发者模式。
-2. 「加载已解压的扩展程序」，选择本仓库的 `extension/` 目录。
+2. 「加载已解压的扩展程序」，选择 `npm run build:extension` 生成的
+   `.output/chrome-mv3/` 目录。
 3. 点击工具栏的 Myna 图标打开侧边栏；hub 连通后状态点变绿。
+
+> 不要加载仓库里的 `extension/` 目录。它只是 WXT 构建使用的源码资产目录，
+> 不是构建后的扩展；加载它会打开 legacy UI 和过时的 content scripts。
 
 > **打包应用窗口** —— Edge/PWA 式「安装为应用」的窗口没有扩展侧边栏，
 > 侧边面板在那里无法打开。Myna 会自动降级：以弹窗形式打开同

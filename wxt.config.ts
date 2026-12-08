@@ -7,7 +7,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   }),
   manifest: {
-    name: 'Myna Preview',
+    name: 'Myna',
     version: '1.0.1',
     description: 'A quiet reading companion for your real browser. Myna lets agents read, annotate, translate, and act alongside you.',
     permissions: [
