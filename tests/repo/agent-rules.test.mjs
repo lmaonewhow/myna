@@ -100,11 +100,11 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['extension/content/margin.js', 9],
     ['extension/content/notes.js', 7],
     ['entrypoints/content-shared/SelectionIsland.vue', 8],
+    ['entrypoints/content-shared/content-ui.css', 4],
     ['entrypoints/admin/App.vue', 6],
     ['extension/icons/make-icons.mjs', 1],
     ['extension/page/subtitle-engine.js', 2],
     ['extension/ui/ac-tokens.css', 16],
-    ['server/hub/admin.html', 5],
     ['server/plugins/margin/plugin.json', 6],
     ['server/plugins/notes/plugin.json', 5],
   ]);
@@ -217,4 +217,35 @@ test('hub core consumes translation through the hub service registry', () => {
   assert.equal(/import \{ createTranslator \} from ['"]\.\/translate\.mjs['"]/.test(hub), false);
   assert.ok(hub.includes('getHubService("translate")'));
   assert.ok(translationService.includes('registerHubService("translate"'));
+});
+
+test('legacy selection and video UI entrypoints stay deleted', () => {
+  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js', 'server/hub/admin.html']) {
+    assert.equal(existsSync(path.join(root, rel)), false, `${rel} must not return`);
+  }
+  const content = readFileSync(path.join(root, 'entrypoints/content.ts'), 'utf8');
+  assert.equal(content.includes('content/selection.js'), false);
+  assert.equal(content.includes('content/video-ask.js'), false);
+  const sw = readFileSync(path.join(root, 'extension/background/sw.js'), 'utf8');
+  assert.ok(sw.includes("'content-scripts/selection.js'"));
+  assert.ok(sw.includes("'content-scripts/video-ask.js'"));
+  assert.equal(sw.includes("'content/selection.js'"), false);
+  assert.equal(sw.includes("'content/video-ask.js'"), false);
+});
+
+test('content UI islands use the Vue component framework rather than legacy float DOM', () => {
+  const selection = readFileSync(path.join(root, 'entrypoints/content-shared/SelectionIsland.vue'), 'utf8');
+  const video = readFileSync(path.join(root, 'entrypoints/content-shared/VideoAskIsland.vue'), 'utf8');
+  for (const [rel, source] of [['selection', selection], ['video', video]]) {
+    assert.ok(source.includes("@/components/ui/button"), `${rel} must use shadcn-vue buttons`);
+    assert.ok(source.includes("@/components/ai-elements/message"), `${rel} must render AI output through ai-elements-vue`);
+    for (const legacyClass of ['ab-item', 'ab-menu-item', 'ab-sp-act', 'ab-learn-tab']) {
+      assert.equal(source.includes(legacyClass), false, `${rel} must not recreate .${legacyClass}`);
+    }
+  }
+  for (const rel of ['entrypoints/selection.content.ts', 'entrypoints/video-ask.content.ts']) {
+    const source = readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(source.includes('content-ui.css'), `${rel} must use the content design system`);
+    assert.equal(source.includes('float-theme.css'), false, `${rel} must not import the legacy float theme`);
+  }
 });

@@ -23,6 +23,7 @@ export async function mountVueIsland(
       app?.unmount();
     },
   });
+  ui.shadowHost.dataset.agentbrowserUi = '1';
   ui.mount();
   return ui;
 }

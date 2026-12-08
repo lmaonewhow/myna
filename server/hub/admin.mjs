@@ -9,7 +9,6 @@ import path from "node:path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LEGACY_PAGE = readFileSync(path.join(__dirname, "admin.html"), "utf8");
 const ADMIN_BUILD_DIR = path.join(__dirname, "../../.output/chrome-mv3");
 const ADMIN_VUE_PAGE = path.join(ADMIN_BUILD_DIR, "admin.html");
 const LOGO = readFileSync(path.join(__dirname, "../../extension/icons/icon-128.png"));
@@ -37,7 +36,7 @@ function adminPage() {
       .replaceAll("\"/chunks/", "\"/admin/chunks/")
       .replaceAll("\"/assets/", "\"/admin/assets/");
   }
-  return LEGACY_PAGE;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Myna Console</title></head><body><main style="font:14px system-ui;margin:40px">Myna Console assets are not built. Run <code>npm run build:extension</code> first.</main></body></html>`;
 }
 
 function json(res, code, obj) {

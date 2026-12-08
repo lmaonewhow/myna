@@ -3,8 +3,11 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { browser } from 'wxt/browser';
 import {
   BookOpen, ClipboardCopy, Copy, Paintbrush, PenLine, Puzzle, Sparkles,
-  Square, Volume2, X,
+  Languages, MoreHorizontal, Square, Volume2, X,
 } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
+import { MessageResponse } from '@/components/ai-elements/message';
 import {
   compileElementContext,
   compileRangeContext,
@@ -47,11 +50,6 @@ const YIELD_KEY = 'abYieldForeign';
 const FLOAT_THEMES = new Set(['frost', 'ink', 'paper']);
 const HOST_TAG = 'myna-selection-ui';
 const POP_TITLES: Record<string, string> = { tr: '翻译', dict: '词典', parse: '长难句解析' };
-const ICONS = {
-  ask: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
-  translate: 'M5 8l6 6 M4 14l6-6 2-3 M2 5h12 M7 2h1 M22 22l-5-10-5 10 M14 18h6',
-  more: 'M5 12h.01 M12 12h.01 M19 12h.01',
-};
 
 const floatingAskEnabled = ref(true);
 const autoSelectionEnabled = ref(true);
@@ -114,9 +112,6 @@ function isContextValid() {
 function serviceCall(service: string, op: string, args: AnyObj = {}) {
   return browser.runtime.sendMessage({ target: 'sw', cmd: 'service_call', service, op, args }) as Promise<any>;
 }
-function iconPaths(d: string) {
-  return d.split(' M').map((part) => (part.startsWith('M') ? part : `M${part}`));
-}
 function roleColor(i: number) {
   const palette = ['#7c3aed', '#2563eb', '#0891b2', '#d97706', '#059669', '#be185d', '#dc2626', '#9333ea'];
   return palette[i % palette.length];
@@ -142,10 +137,10 @@ const barItems = computed(() => {
   toolbarTick.value;
   const P = plugins();
   const on = (id: string) => !P?.toolbarEnabled || P.toolbarEnabled(id);
-  const items: Array<{ id: string; icon: string; label: string; run: (e?: MouseEvent) => any }> = [];
-  if (on('core:ask')) items.push({ id: 'core:ask', icon: ICONS.ask, label: '问 AI', run: handleAskClick });
-  if (on('core:translate')) items.push({ id: 'core:translate', icon: ICONS.translate, label: '翻译', run: handleTranslateClick });
-  items.push({ id: 'core:more', icon: ICONS.more, label: '更多', run: toggleMoreMenu });
+  const items: Array<{ id: string; icon: any; label: string; run: (e?: MouseEvent) => any }> = [];
+  if (on('core:ask')) items.push({ id: 'core:ask', icon: Sparkles, label: '问 AI', run: handleAskClick });
+  if (on('core:translate')) items.push({ id: 'core:translate', icon: Languages, label: '翻译', run: handleTranslateClick });
+  items.push({ id: 'core:more', icon: MoreHorizontal, label: '更多', run: toggleMoreMenu });
   return items;
 });
 
@@ -831,132 +826,153 @@ onUnmounted(() => {
   <div
     v-if="btnRendered"
     :id="BTN_ID"
-    :class="{ 'agentbrowser-hidden': !btnVisible, 'ab-show': btnVisible }"
-    :data-abtheme="floatTheme"
+    class="myna-floating"
+    :class="{ 'is-open': btnVisible }"
     :style="{ left: `${btnPos.left}px`, top: `${btnPos.top}px` }"
   >
-    <template v-for="(item, index) in barItems" :key="item.id">
-      <i v-if="index > 0" class="ab-sep" />
-      <button type="button" class="ab-item" @mousedown.prevent @click="item.run">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path v-for="path in iconPaths(item.icon)" :key="path" :d="path" />
-        </svg>
-        <span>{{ item.label }}</span>
-      </button>
-    </template>
+    <div class="myna-toolbar-shell" :data-abtheme="floatTheme">
+      <ButtonGroup>
+        <Button
+          v-for="item in barItems"
+          :key="item.id"
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="h-8 rounded-lg px-2.5 text-xs"
+          @mousedown.prevent
+          @click="item.run"
+        >
+          <component :is="item.icon" :size="13" />
+          <span v-if="item.id !== 'core:more'">{{ item.label }}</span>
+          <span v-else class="sr-only">{{ item.label }}</span>
+        </Button>
+      </ButtonGroup>
+    </div>
   </div>
 
   <div
     v-if="menuVisible"
     :id="MENU_ID"
-    class="ab-show"
+    class="myna-menu"
     :data-abtheme="floatTheme"
     :style="{ left: `${menuPos.left}px`, top: `${menuPos.top}px` }"
   >
+    <div class="myna-menu-label">选择操作</div>
     <template v-for="entry in menuEntries" :key="entry.key">
-      <div v-if="entry.kind === 'palette'" class="ab-menu-item ab-menu-colors">
-        <component :is="actionIcon(entry)" :size="14" class="ab-menu-ico" />
+      <div v-if="entry.kind === 'palette'" class="myna-palette-row">
+        <component :is="actionIcon(entry)" :size="14" />
         <span>{{ entry.label }}</span>
         <button
           v-for="(hex, color) in entry.colors || {}"
           :key="color"
           type="button"
-          class="ab-swatch"
-          :class="{ sel: entry.get?.() === color }"
+          class="myna-swatch"
+          :class="{ 'is-selected': entry.get?.() === color }"
           :style="{ background: hex }"
           :title="String(color)"
           @mousedown.prevent
           @click.stop.prevent="runPalette(entry, String(color))"
         />
       </div>
-      <div v-else-if="entry.kind === 'input'" class="ab-menu-item ab-menu-input">
-        <component :is="actionIcon(entry)" :size="14" class="ab-menu-ico" />
+      <div v-else-if="entry.kind === 'input'" class="myna-menu-input">
+        <component :is="actionIcon(entry)" :size="14" />
         <input
           v-model="inputValues[entry.key]"
           type="text"
-          class="ab-menu-inp"
           :placeholder="entry.label"
           @mousedown.stop
           @keydown.stop.enter.prevent="runMenuInput(entry)"
         >
       </div>
-      <button v-else type="button" class="ab-menu-item" @mousedown.prevent @click.stop.prevent="runMenuAction(entry)">
-        <component :is="actionIcon(entry)" :size="14" class="ab-menu-ico" />
+      <Button
+        v-else
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="myna-menu-item"
+        @mousedown.prevent
+        @click.stop.prevent="runMenuAction(entry)"
+      >
+        <component :is="actionIcon(entry)" :size="14" />
         <span>{{ entry.label }}</span>
-      </button>
+      </Button>
     </template>
   </div>
 
-  <button
+  <Button
     v-if="chipVisible"
     :id="CHIP_ID"
     type="button"
-    class="ab-show"
-    :data-abtheme="floatTheme"
+    size="sm"
+    class="myna-vocab-chip h-7 rounded-full px-3 text-xs shadow-lg"
     :style="{ left: `${chipPos.left}px`, top: `${chipPos.top}px` }"
     @mousedown.prevent
     @click.stop.prevent="addChipVocab"
   >
     {{ chipLabel }}
-  </button>
+  </Button>
 
   <div
     v-if="popVisible"
     :id="POP_ID"
-    class="ab-show"
+    class="myna-card"
     :data-abtheme="floatTheme"
     :style="{ left: `${popPos.left}px`, top: `${popPos.top}px` }"
     @mouseup="onPopupMouseUp"
   >
-    <div class="ab-sp-head">
-      <span class="ab-sp-title">{{ popTitle }}</span>
-      <button type="button" class="ab-sp-x" title="关闭" @click.stop.prevent="hideTrPop"><X :size="14" /></button>
+    <div class="myna-card-header">
+      <span class="myna-card-title">{{ popTitle }}</span>
+      <Button type="button" variant="ghost" size="icon-xs" title="关闭" @click.stop.prevent="hideTrPop">
+        <X :size="14" />
+      </Button>
     </div>
-    <div class="ab-sp-src">{{ popText }}</div>
-    <div v-if="popMode === 'tr'" class="ab-sp-tr" :class="{ 'ab-sp-err': popTranslatedError }">
-      <span v-if="popBusy === 'tr'" class="ab-sp-loading">翻译中…</span>
-      <template v-else>{{ popTranslated || '—' }}</template>
-    </div>
-    <div class="ab-sp-acts">
-      <button type="button" class="ab-sp-act" title="朗读" @click.stop.prevent="toggleSpeak">
-        <Square v-if="popSpeaking" :size="13" class="ab-sp-ico" />
-        <Volume2 v-else :size="13" class="ab-sp-ico" />
-        <span>{{ popSpeaking ? '停止' : '朗读' }}</span>
-      </button>
-      <button type="button" class="ab-sp-act" title="复制" @click.stop.prevent="copyPopText">
-        <Copy :size="13" class="ab-sp-ico" /><span>复制</span>
-      </button>
-      <button v-if="canDict" type="button" class="ab-sp-act" :class="{ 'ab-busy': popBusy === 'dict' }" title="词典释义" @click.stop.prevent="runDict">
-        <BookOpen :size="13" class="ab-sp-ico" /><span>{{ popBusy === 'dict' ? '词典…' : '词典' }}</span>
-      </button>
-      <button v-if="canParse" type="button" class="ab-sp-act" :class="{ 'ab-busy': popBusy === 'parse' }" title="长难句结构解析" @click.stop.prevent="runParse">
-        <Puzzle :size="13" class="ab-sp-ico" /><span>{{ popBusy === 'parse' ? '解析…' : '长难句' }}</span>
-      </button>
-    </div>
-    <div v-if="popExtra" class="ab-sp-extra">
-      <div class="ab-sp-extra-title">{{ popExtraTitle }}</div>
-      <div v-if="popExtra.err" class="ab-sp-extra-err">{{ popExtra.err }}</div>
-      <template v-else-if="popExtra.mode === 'dict'">
-        <div class="ab-sp-dict">{{ popExtra.data }}</div>
-        <button type="button" class="ab-sp-annotate" :disabled="vocabSaved === 'yes' || vocabSaved === 'adding'" @click.stop.prevent="addPopVocab">
-          {{ vocabSaved === 'yes' ? '已在生词本' : vocabSaved === 'adding' ? '加入中…' : '加入生词本' }}
-        </button>
-      </template>
-      <template v-else-if="popExtra.mode === 'parse' && Array.isArray(popExtra.data)">
-        <div class="ab-sp-parse">
-          <div v-for="(seg, index) in popExtra.data" :key="index" class="ab-sp-seg">
-            <span class="ab-sp-dot" :style="{ background: roleColor(index) }" />
-            <span class="ab-sp-role">{{ seg.role || `片段${index + 1}` }}</span>
-            <span class="ab-sp-segtext">{{ seg.text || '' }}</span>
-            <div v-if="seg.zh" class="ab-sp-zh">{{ seg.zh }}</div>
-            <div v-if="seg.note" class="ab-sp-note">{{ seg.note }}</div>
+    <div class="myna-card-body">
+      <div class="myna-source-text">{{ popText }}</div>
+      <div v-if="popMode === 'tr'" class="myna-result-text" :class="{ 'is-error': popTranslatedError }">
+        <span v-if="popBusy === 'tr'" class="opacity-60">翻译中…</span>
+        <template v-else>{{ popTranslated || '—' }}</template>
+      </div>
+      <div class="myna-actions">
+        <Button type="button" variant="outline" size="xs" title="朗读" @click.stop.prevent="toggleSpeak">
+          <Square v-if="popSpeaking" :size="12" />
+          <Volume2 v-else :size="12" />
+          <span>{{ popSpeaking ? '停止' : '朗读' }}</span>
+        </Button>
+        <Button type="button" variant="outline" size="xs" title="复制" @click.stop.prevent="copyPopText">
+          <Copy :size="12" /><span>复制</span>
+        </Button>
+        <Button v-if="canDict" type="button" variant="outline" size="xs" :disabled="popBusy === 'dict'" title="词典释义" @click.stop.prevent="runDict">
+          <BookOpen :size="12" /><span>{{ popBusy === 'dict' ? '词典…' : '词典' }}</span>
+        </Button>
+        <Button v-if="canParse" type="button" variant="outline" size="xs" :disabled="popBusy === 'parse'" title="长难句结构解析" @click.stop.prevent="runParse">
+          <Puzzle :size="12" /><span>{{ popBusy === 'parse' ? '解析…' : '长难句' }}</span>
+        </Button>
+      </div>
+      <div v-if="popExtra" class="myna-extra">
+        <div class="myna-extra-title">{{ popExtraTitle }}</div>
+        <div v-if="popExtra.err" class="text-xs opacity-70">{{ popExtra.err }}</div>
+        <template v-else-if="popExtra.mode === 'dict'">
+          <MessageResponse :content="String(popExtra.data || '')" class="text-xs" />
+          <Button type="button" variant="secondary" size="xs" class="mt-2" :disabled="vocabSaved === 'yes' || vocabSaved === 'adding'" @click.stop.prevent="addPopVocab">
+            {{ vocabSaved === 'yes' ? '已在生词本' : vocabSaved === 'adding' ? '加入中…' : '加入生词本' }}
+          </Button>
+        </template>
+        <template v-else-if="popExtra.mode === 'parse' && Array.isArray(popExtra.data)">
+          <div>
+            <div v-for="(seg, index) in popExtra.data" :key="index" class="myna-parse-row">
+              <span class="myna-parse-dot" :style="{ background: roleColor(index) }" />
+              <span class="myna-parse-role">{{ seg.role || `片段${index + 1}` }}</span>
+              <span>{{ seg.text || '' }}</span>
+              <div v-if="seg.zh" class="myna-parse-zh">{{ seg.zh }}</div>
+              <div v-if="seg.note" class="myna-parse-note">{{ seg.note }}</div>
+            </div>
           </div>
-        </div>
-        <button v-if="popExtra.annotated == null" type="button" class="ab-sp-annotate" @click.stop.prevent="annotateSegments">
-          标注到页面
-        </button>
-        <div v-else class="ab-sp-done">已在页面标注 {{ popExtra.annotated }} 处</div>
-      </template>
+          <Button v-if="popExtra.annotated == null" type="button" variant="secondary" size="xs" class="mt-2" @click.stop.prevent="annotateSegments">
+            标注到页面
+          </Button>
+          <div v-else class="mt-2 text-xs opacity-70">已在页面标注 {{ popExtra.annotated }} 处</div>
+        </template>
+      </div>
     </div>
   </div>
 </template>

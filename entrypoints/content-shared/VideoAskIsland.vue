@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue';
 import { browser } from 'wxt/browser';
 import { AtSign, BookOpen, Captions, Download, MessageSquareText, X } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
+import { MessageResponse } from '@/components/ai-elements/message';
 
 type AnyObj = Record<string, any>;
 const HIDE_DELAY_MS = 600;
@@ -182,10 +184,10 @@ function mountControlIcon(video: HTMLVideoElement) {
   const found = findControlBar(video);
   if (!found) return false;
   const { bar, site } = found;
-  if (bar.querySelector('.ab-media-cb')) return true;
+  if (bar.querySelector('.myna-media-cb')) return true;
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'ab-media-cb';
+  b.className = 'myna-media-cb';
   b.title = 'Myna';
   b.textContent = '@';
   b.style.display = 'inline-flex';
@@ -416,7 +418,7 @@ function onScroll(e: Event) {
 }
 function onMouseDown(e: MouseEvent) {
   const target = e.target as Element | null;
-  if (menuOpen.value && !target?.closest?.('#agentbrowser-media-menu,#agentbrowser-video-ask-btn,.ab-media-cb,myna-video-ask-ui')) closeMenu();
+  if (menuOpen.value && !target?.closest?.('#agentbrowser-media-menu,#agentbrowser-video-ask-btn,.myna-media-cb,myna-video-ask-ui')) closeMenu();
 }
 function chipRect() { return new DOMRect(btnPos.left, btnPos.top, 36, 32); }
 function menuAnchorRect() { return new DOMRect(menuPos.left, menuPos.top, 160, 40); }
@@ -481,50 +483,96 @@ onUnmounted(() => {
 
 <template>
   <div>
-    <div v-if="btnVisible" id="agentbrowser-video-ask-btn" class="ab-show" :data-abtheme="floatTheme" :style="{position:'fixed',left:btnPos.left+'px',top:btnPos.top+'px'}" title="Myna" @mouseenter="clearHideTimer" @mouseleave="scheduleHide">
-      <button type="button" class="ab-item" @mousedown.prevent @click.prevent.stop="toggleMenu(chipRect())"><AtSign :size="15" /><span class="ab-exp">引用</span></button>
+    <div
+      v-if="btnVisible"
+      id="agentbrowser-video-ask-btn"
+      class="myna-media-chip"
+      :data-abtheme="floatTheme"
+      :style="{ left: `${btnPos.left}px`, top: `${btnPos.top}px` }"
+      title="Myna"
+      @mouseenter="clearHideTimer"
+      @mouseleave="scheduleHide"
+    >
+      <Button type="button" size="sm" class="h-8 rounded-full px-3 text-xs shadow-lg" @mousedown.prevent @click.prevent.stop="toggleMenu(chipRect())">
+        <AtSign :size="14" /><span>引用</span>
+      </Button>
     </div>
 
-    <div v-if="menuOpen" id="agentbrowser-media-menu" class="ab-show" :data-abtheme="floatTheme" :style="{display:'block',left:menuPos.left+'px',top:menuPos.top+'px'}" @mouseenter="clearHideTimer" @mouseleave="scheduleHide">
-      <button type="button" class="ab-menu-item" @click="onAsk"><AtSign :size="14" /><span>引用到 Myna</span></button>
-      <button v-if="hoverKind==='video' && hasSubtitleSite" type="button" class="ab-menu-item" @click="openLearn"><BookOpen :size="14" /><span>学习弹窗</span></button>
-      <button v-if="hoverKind==='video' && hasSubtitleSite" type="button" class="ab-menu-item" :class="{'ab-busy':menuBusy.subs}" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})"><Captions :size="14" /><span>{{ menuBusy.subs?'获取中…':'获取字幕' }}</span></button>
-      <button v-if="hoverKind==='video' && hasDanmaku" type="button" class="ab-menu-item" :class="{'ab-busy':menuBusy.danmaku}" @click="fetchSubs('danmaku',{left:menuPos.left,top:menuPos.top})"><MessageSquareText :size="14" /><span>{{ menuBusy.danmaku?'获取中…':'获取弹幕' }}</span></button>
-      <button v-if="hoverKind==='video'" type="button" class="ab-menu-item" :class="{'ab-busy':menuBusy.download}" @click="downloadVideo(menuAnchorRect())"><Download :size="14" /><span>{{ menuBusy.download?'下载中…':'下载视频' }}</span></button>
+    <div
+      v-if="menuOpen"
+      id="agentbrowser-media-menu"
+      class="myna-menu myna-media-menu"
+      :data-abtheme="floatTheme"
+      :style="{ left: `${menuPos.left}px`, top: `${menuPos.top}px` }"
+      @mouseenter="clearHideTimer"
+      @mouseleave="scheduleHide"
+    >
+      <div class="myna-menu-label">媒体操作</div>
+      <Button type="button" variant="ghost" size="sm" class="myna-menu-item" @click="onAsk">
+        <AtSign :size="14" /><span>引用到 Myna</span>
+      </Button>
+      <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" @click="openLearn">
+        <BookOpen :size="14" /><span>学习弹窗</span>
+      </Button>
+      <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.subs" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">
+        <Captions :size="14" /><span>{{ menuBusy.subs?'获取中…':'获取字幕' }}</span>
+      </Button>
+      <Button v-if="hoverKind==='video' && hasDanmaku" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.danmaku" @click="fetchSubs('danmaku',{left:menuPos.left,top:menuPos.top})">
+        <MessageSquareText :size="14" /><span>{{ menuBusy.danmaku?'获取中…':'获取弹幕' }}</span>
+      </Button>
+      <Button v-if="hoverKind==='video'" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.download" @click="downloadVideo(menuAnchorRect())">
+        <Download :size="14" /><span>{{ menuBusy.download?'下载中…':'下载视频' }}</span>
+      </Button>
     </div>
 
-    <div v-if="toast.visible" id="agentbrowser-media-toast" class="ab-show" :data-abtheme="floatTheme" :data-err="toast.err?'1':'0'" :style="{display:'block',left:toast.left+'px',top:toast.top+'px'}">{{ toast.text }}</div>
+    <div
+      v-if="toast.visible"
+      id="agentbrowser-media-toast"
+      class="myna-media-toast"
+      :class="{ 'is-error': toast.err }"
+      :style="{ left: `${toast.left}px`, top: `${toast.top}px` }"
+    >
+      {{ toast.text }}
+    </div>
 
-    <div v-if="learnOpen" id="agentbrowser-learn" class="ab-show" :data-abtheme="floatTheme">
-      <div class="ab-learn-head"><div class="ab-learn-tabs">
-        <button type="button" class="ab-learn-tab" :class="{'ab-active':learnTabKey==='cues'}" @click="learnTabKey='cues'">逐句</button>
-        <button type="button" class="ab-learn-tab" :class="{'ab-active':learnTabKey==='summary'}" @click="learnTabKey='summary'">AI 摘要</button>
-        <button v-if="hasDanmaku" type="button" class="ab-learn-tab" :class="{'ab-active':learnTabKey==='danmaku'}" @click="learnTabKey='danmaku'">弹幕热议</button>
-      </div><button type="button" class="ab-learn-close" @click="closeLearn"><X :size="14" /></button></div>
-      <div class="ab-learn-tools">
-        <button type="button" class="ab-learn-tool" :class="{'ab-busy':menuBusy.subs}" title="导出字幕文件" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</button>
-        <button type="button" class="ab-learn-tool" :class="{'ab-on':learnFollow}" title="跟随播放头滚动" @click="learnFollow=!learnFollow">跟随</button>
-        <span class="ab-learn-sp"></span><span class="ab-learn-live" :style="{display:learnLive?'':'none'}"><i></i>LIVE</span>
+    <aside v-if="learnOpen" id="agentbrowser-learn" class="myna-learn" :data-abtheme="floatTheme">
+      <div class="myna-card-header">
+        <div class="myna-learn-tabs">
+          <Button type="button" :variant="learnTabKey==='cues'?'secondary':'ghost'" size="xs" @click="learnTabKey='cues'">逐句</Button>
+          <Button type="button" :variant="learnTabKey==='summary'?'secondary':'ghost'" size="xs" @click="learnTabKey='summary'">AI 摘要</Button>
+          <Button v-if="hasDanmaku" type="button" :variant="learnTabKey==='danmaku'?'secondary':'ghost'" size="xs" @click="learnTabKey='danmaku'">弹幕热议</Button>
+        </div>
+        <Button type="button" variant="ghost" size="icon-xs" title="关闭" @click="closeLearn"><X :size="14" /></Button>
       </div>
-      <div class="ab-learn-body">
-        <div class="ab-learn-pane" :class="{'ab-active':learnTabKey==='cues'}">
-          <div v-if="learnLoading" class="ab-learn-note">读取字幕…</div>
-          <div v-else-if="learnError" class="ab-learn-note">{{ learnError }}</div>
+      <div class="myna-learn-tools">
+        <Button type="button" variant="outline" size="xs" :disabled="menuBusy.subs" title="导出字幕文件" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</Button>
+        <Button type="button" :variant="learnFollow?'secondary':'outline'" size="xs" title="跟随播放头滚动" @click="learnFollow=!learnFollow">跟随</Button>
+        <span class="myna-learn-live" :class="{ 'is-live': learnLive }"><i />LIVE</span>
+      </div>
+      <div class="myna-learn-body">
+        <div v-if="learnTabKey==='cues'" class="myna-learn-pane">
+          <div v-if="learnLoading" class="myna-learn-note">读取字幕…</div>
+          <div v-else-if="learnError" class="myna-learn-note">{{ learnError }}</div>
           <template v-else>
-            <div v-for="(cue,i) in learnCues" :key="i" class="ab-learn-cue" :class="{'ab-now':i===nowIndex}" @click="seekCue(cue.start)">
-              <span class="t">{{ fmtSec(cue.start) }}</span><span class="src">{{ cue.text }}</span><span class="tr">{{ cue.tr }}</span>
-            </div>
+            <button v-for="(cue,i) in learnCues" :key="i" type="button" class="myna-learn-cue" :class="{'is-now':i===nowIndex}" @click="seekCue(cue.start)">
+              <span class="myna-cue-time">{{ fmtSec(cue.start) }}</span>
+              <span class="myna-cue-text">{{ cue.text }}<small v-if="cue.tr">{{ cue.tr }}</small></span>
+            </button>
           </template>
         </div>
-        <div class="ab-learn-pane" :class="{'ab-active':learnTabKey==='summary'}">
-          <div class="ab-learn-out">{{ generation.kind==='summary' ? generation.text : '' }}</div>
-          <button type="button" class="ab-learn-gen" :class="{'ab-busy':generation.running&&generation.kind==='summary'}" @click="runGeneration('summary')">生成汇总</button>
+        <div v-else-if="learnTabKey==='summary'" class="myna-learn-pane myna-ai-pane">
+          <MessageResponse v-if="generation.kind==='summary'" :content="generation.text" />
+          <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='summary'" @click="runGeneration('summary')">
+            {{ generation.running&&generation.kind==='summary' ? '生成中…' : '生成汇总' }}
+          </Button>
         </div>
-        <div class="ab-learn-pane" :class="{'ab-active':learnTabKey==='danmaku'}">
-          <div class="ab-learn-out">{{ generation.kind==='danmaku' ? generation.text : '' }}</div>
-          <button type="button" class="ab-learn-gen" :class="{'ab-busy':generation.running&&generation.kind==='danmaku'}" @click="runGeneration('danmaku')">生成热议分析</button>
+        <div v-else class="myna-learn-pane myna-ai-pane">
+          <MessageResponse v-if="generation.kind==='danmaku'" :content="generation.text" />
+          <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='danmaku'" @click="runGeneration('danmaku')">
+            {{ generation.running&&generation.kind==='danmaku' ? '生成中…' : '生成热议分析' }}
+          </Button>
         </div>
       </div>
-    </div>
+    </aside>
   </div>
 </template>
