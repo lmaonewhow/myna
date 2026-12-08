@@ -21,13 +21,27 @@ function api(): MynaI18nApi | null {
 
 export const uiLang = ref<string>(api()?.lang?.() || 'en');
 export const uiOverride = ref<string>(api()?.override?.() || 'auto');
-api()?.onChange?.((l) => {
-  uiLang.value = l;
-  uiOverride.value = api()?.override?.() || 'auto';
-});
+
+// Module evaluation order is not guaranteed across bundles: this wrapper can
+// load before the classic runtime exists. Hook lazily on first use so the
+// listener registration and initial state sync never miss the runtime.
+let hooked = false;
+function ensure(): MynaI18nApi | null {
+  const rt = api();
+  if (rt && !hooked) {
+    hooked = true;
+    uiLang.value = rt.lang?.() || uiLang.value;
+    uiOverride.value = rt.override?.() || 'auto';
+    rt.onChange?.((l) => {
+      uiLang.value = l;
+      uiOverride.value = api()?.override?.() || 'auto';
+    });
+  }
+  return rt;
+}
 
 export function t(key: string, vars?: Vars): string {
-  const rt = api();
+  const rt = ensure();
   if (!rt) return key;
   // uiLang.value must be a genuine input to the computation: a bare `void
   // uiLang.value` dependency read is stripped as side-effect-free dead code by
@@ -43,7 +57,7 @@ export function languageOverride(): string {
 }
 
 export function setLanguageOverride(value: string): void {
-  api()?.setOverride?.(value);
+  ensure()?.setOverride?.(value);
   uiLang.value = api()?.lang?.() || uiLang.value;
   uiOverride.value = api()?.override?.() || 'auto';
 }
