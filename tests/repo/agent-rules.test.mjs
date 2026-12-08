@@ -220,7 +220,7 @@ test('hub core consumes translation through the hub service registry', () => {
 });
 
 test('legacy selection and video UI entrypoints stay deleted', () => {
-  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js', 'server/hub/admin.html']) {
+  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js', 'server/hub/admin.html', 'extension/manifest.json']) {
     assert.equal(existsSync(path.join(root, rel)), false, `${rel} must not return`);
   }
   const content = readFileSync(path.join(root, 'entrypoints/content.ts'), 'utf8');
