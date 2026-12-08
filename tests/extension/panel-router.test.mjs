@@ -50,7 +50,7 @@ test('broadcast types reach every connected panel', () => {
   const r = createPanelRouter();
   r.connect(1, fakePort());
   r.connect(2, fakePort());
-  for (const type of ['status', 'capabilities', 'chat_list']) {
+  for (const type of ['status', 'capabilities', 'chat_list', 'plugins']) {
     assert.deepEqual(r.route({ type }).sort(), [1, 2]);
   }
 });

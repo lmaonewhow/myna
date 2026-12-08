@@ -12,7 +12,7 @@
 //
 // Card API via __abPlugins.provide('margin'): mount() returns {id, el} where
 // el is the card body; type()/setText() write stream text; ask() mounts a
-// card and routes the question through the page_ask channel (pg-<tab>-<n>
+// card and routes the question through the AI service channel (pg-<tab>-<n>
 // chatIds) so the reply streams into the card, not the side panel.
 //
 // Opt-in like every persistent surface: zero DOM until the hub plugin
@@ -637,7 +637,7 @@
     return mode;
   }
 
-  // ---- page_ask channel -----------------------------------------------------
+  // ---- AI service channel -----------------------------------------------------
 
   // Mount a card and route the question through the pg-<tabId>-<n> channel;
   // streamed tokens land in cardEvent below.
@@ -665,11 +665,14 @@
     chrome.runtime
       .sendMessage({
         target: "sw",
-        cmd: "page_ask",
-        chatId: chatId || undefined,
-        text,
-        selection: c.selection || undefined,
-        adapter: undefined,
+        cmd: "service_call",
+        service: "ai",
+        op: "ask",
+        args: {
+          chatId: chatId || undefined,
+          text,
+          selection: c.selection || undefined,
+        },
       })
       .then((r) => {
         if (r && r.success && r.chatId) {
@@ -678,11 +681,11 @@
             chatCards.set(r.chatId, c.id);
           }
         } else {
-          cardError(c.id, (r && r.error) || "page_ask failed");
+          cardError(c.id, (r && r.error) || "ai ask failed");
         }
       })
       .catch((err) => {
-        logWarn("page_ask send failed", err);
+        logWarn("ai ask service call failed", err);
         cardError(c.id, err && err.message);
       });
   }
@@ -838,9 +841,10 @@
     }
   }
 
-  checkEnabled().then((on) => {
-    enabled = on;
-    if (!enabled) return;
+  let registered = false;
+
+  function registerPlugin() {
+    if (registered) return;
     const P = bus();
     if (!P) return;
     P.provide("margin", {
@@ -862,5 +866,49 @@
       cards: () => cards.size,
     });
     P.registerPageTool("page_reader", pageReader);
-  });
+    registered = true;
+  }
+
+  function teardownPlugin() {
+    if (readerMain || hiddenEls.length || readerStyle) exitReader();
+    for (const id of [...cards.keys()]) close(id);
+    if (host) {
+      host.remove();
+      host = null;
+    }
+    root = null;
+    rail = null;
+    box = null;
+    countEl = null;
+    stripEl = null;
+    linksSvg = null;
+    activeId = null;
+    chatCards.clear();
+    mode = "compat";
+  }
+
+  function unregisterPlugin() {
+    const P = bus();
+    if (P) {
+      P.unprovide("margin");
+      P.unregisterPageTool("page_reader");
+    }
+    registered = false;
+    teardownPlugin();
+  }
+
+  function applyPluginState(state) {
+    if (state && state.ui && state.ui.palette) {
+      for (const k of Object.keys(state.ui.palette)) MARK_HUES[k] = String(state.ui.palette[k]);
+    }
+    enabled = !!(state && state.enabled);
+    if (enabled) registerPlugin();
+    else unregisterPlugin();
+  }
+
+  checkEnabled().then((on) => applyPluginState({ enabled: on }));
+  const P = bus();
+  if (P && typeof P.onPluginState === "function") {
+    P.onPluginState("margin", applyPluginState);
+  }
 })();

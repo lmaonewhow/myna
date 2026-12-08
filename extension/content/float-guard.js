@@ -27,6 +27,7 @@
     let node = el;
     while (node) {
       if (node.id && String(node.id).startsWith(OWN_PREFIX)) return true;
+      if (node.dataset && node.dataset.agentbrowserUi) return true;
       node = node.parentElement || (node.getRootNode && node.getRootNode().host) || null;
     }
     return false;
@@ -152,6 +153,7 @@
   function isCandidate(node) {
     if (!node || node.nodeType !== 1) return false;
     if (node.id && String(node.id).startsWith(OWN_PREFIX)) return false;
+    if (node.dataset && node.dataset.agentbrowserUi) return false;
     try {
       if (node.matches && node.matches(KNOWN_FOREIGN_HOSTS)) return true;
     } catch (err) {

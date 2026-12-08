@@ -24,6 +24,12 @@
 // The bus itself never touches the DOM and never gates on plugins being
 // enabled — a disabled plugin simply never registers, so its slots and
 // services don't exist.
+//
+// Host AI APIs (v2.35): `context()` gives a plugin the page identity,
+// selection, and viewport in one consistent shape; `ai.ask/askText` starts
+// a page-scoped Myna turn through the same page-scoped AI service the margin host
+// uses. Both are beta host surfaces — plugins may use them, but the shape
+// can still evolve before they are marked stable.
 
 (function () {
   if (window.__abPlugins) return; // all_frames + retries: single-run
@@ -31,6 +37,9 @@
   const services = new Map(); // ns -> api
   const pageTools = new Map(); // tool name -> fn(args)
   const actions = []; // {plugin, id, icon, label, run, kind, colors, get, set}
+  const aiListeners = new Map(); // pg chatId -> event handler
+  const pluginStates = new Map(); // plugin id -> latest lifecycle state
+  const pluginStateListeners = new Map(); // plugin id -> Set<handler>
   let toolbarCfg = null; // pluginToolbar map (null = not loaded yet → all on)
 
   function toolbarEnabled(id) {
@@ -41,9 +50,104 @@
     console.warn(TAG, ...a);
   }
 
+
+  function pageContext() {
+    let selectionText = "";
+    try {
+      const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+      selectionText = selection ? String(selection.toString() || "") : "";
+    } catch (err) {
+      logWarn("plugin context selection read failed", err);
+    }
+    return {
+      url: typeof location === "undefined" ? "" : String(location.href || ""),
+      title: typeof document === "undefined" ? "" : String(document.title || ""),
+      selection: selectionText ? { text: selectionText } : null,
+      viewport: {
+        width: typeof innerWidth === "number" ? innerWidth : 0,
+        height: typeof innerHeight === "number" ? innerHeight : 0,
+        scrollX: typeof scrollX === "number" ? scrollX : 0,
+        scrollY: typeof scrollY === "number" ? scrollY : 0,
+      },
+    };
+  }
+
+  function rememberAiListener(chatId, onEvent) {
+    if (chatId && typeof onEvent === "function") aiListeners.set(String(chatId), onEvent);
+  }
+
+  function aiAsk(text, opts = {}) {
+    const prompt = String(text || "");
+    if (!prompt) return Promise.resolve({ success: false, error: "missing text" });
+    if (window.top !== window) {
+      return Promise.resolve({ success: false, error: "ai.ask is available only in the top frame" });
+    }
+    let request;
+    try {
+      request = chrome.runtime.sendMessage({
+        target: "sw",
+        cmd: "service_call",
+        service: "ai",
+        op: "ask",
+        args: {
+          chatId: opts.chatId || undefined,
+          text: prompt,
+          selection: opts.selection || undefined,
+          adapter: opts.adapter || undefined,
+        },
+      });
+    } catch (err) {
+      logWarn("ai ask service call failed", err);
+      return Promise.resolve({ success: false, error: String((err && err.message) || err) });
+    }
+    return Promise.resolve(request).then(
+      (response) => {
+        if (response && response.success && response.chatId) {
+          rememberAiListener(response.chatId, opts.onEvent);
+        }
+        return response || { success: false, error: "ai ask returned no response" };
+      },
+      (err) => {
+        logWarn("ai ask service call failed", err);
+        return { success: false, error: String((err && err.message) || err) };
+      }
+    );
+  }
+
+  function aiAskText(text, opts = {}) {
+    let chatId = "";
+    let output = "";
+    return new Promise((resolve) => {
+      aiAsk(text, {
+        ...opts,
+        onEvent(event, eventChatId) {
+          if (eventChatId && !chatId) chatId = String(eventChatId);
+          if (event && event.kind === "token") output += String(event.text || "");
+          if (event && event.kind === "done") resolve({ ok: true, chatId, text: output });
+          if (event && event.kind === "error") resolve({ ok: false, chatId, error: String(event.message || "ai ask failed") });
+          if (typeof opts.onEvent === "function") opts.onEvent(event, eventChatId);
+        },
+      }).then((response) => {
+        if (response && response.success && response.chatId) {
+          chatId = String(response.chatId);
+          return;
+        }
+        resolve({ ok: false, error: String((response && response.error) || "ai ask failed") });
+      });
+    });
+  }
+
   window.__abPlugins = {
+    context: pageContext,
+    ai: {
+      ask: aiAsk,
+      askText: aiAskText,
+    },
     provide(ns, api) {
       services.set(String(ns), api || {});
+    },
+    unprovide(ns) {
+      services.delete(String(ns));
     },
     has(ns) {
       return services.has(String(ns));
@@ -64,6 +168,9 @@
     registerPageTool(name, fn) {
       if (!name || typeof fn !== "function") return;
       pageTools.set(String(name), fn);
+    },
+    unregisterPageTool(name) {
+      pageTools.delete(String(name));
     },
     callPageTool(name, args) {
       const fn = pageTools.get(String(name));
@@ -98,6 +205,33 @@
       return actions.slice();
     },
     toolbarEnabled,
+    // Lifecycle registry: content plugins subscribe to hub-side enabled/ui
+    // changes without waiting for a page reload. The service worker broadcasts
+    // plugin-lifecycle frames when capabilities/plugins rows change.
+    pluginState(id) {
+      return pluginStates.get(String(id)) || null;
+    },
+    onPluginState(id, handler) {
+      const key = String(id);
+      if (!key || typeof handler !== "function") return () => {};
+      let set = pluginStateListeners.get(key);
+      if (!set) {
+        set = new Set();
+        pluginStateListeners.set(key, set);
+      }
+      set.add(handler);
+      const current = pluginStates.get(key);
+      if (current) {
+        queueMicrotask(() => {
+          try {
+            handler(current);
+          } catch (err) {
+            logWarn(`plugin lifecycle listener ${key} failed`, err);
+          }
+        });
+      }
+      return () => set.delete(handler);
+    },
     // Config store: {actionId: false} hides that slot. Read once, then kept
     // live via storage.onChanged (the context-menu checkboxes write the map).
     async loadToolbarConfig() {
@@ -121,6 +255,51 @@
     window.__abPlugins.loadToolbarConfig();
   } catch (err) {
     logWarn("pluginToolbar listener failed", err);
+  }
+
+  try {
+    chrome.runtime.onMessage.addListener((message) => {
+      if (!message || message.target !== "plugin-lifecycle" || message.cmd !== "state") return;
+      const id = String(message.id || "");
+      if (!id) return;
+      const state = {
+        id,
+        enabled: message.enabled === true,
+        ui: message.ui && typeof message.ui === "object" ? message.ui : {},
+      };
+      pluginStates.set(id, state);
+      const listeners = pluginStateListeners.get(id);
+      if (!listeners) return;
+      for (const listener of [...listeners]) {
+        try {
+          listener(state);
+        } catch (err) {
+          logWarn(`plugin lifecycle listener ${id} failed`, err);
+        }
+      }
+    });
+  } catch (err) {
+    logWarn("plugin lifecycle listener failed", err);
+  }
+
+  // AI event fanout: page_ask events are broadcast to the tab once; the bus
+  // routes them to the exact plugin callback registered for that chatId.
+  try {
+    chrome.runtime.onMessage.addListener((message) => {
+      if (!message || message.target !== "page-ask" || message.cmd !== "event") return;
+      const chatId = String(message.chatId || "");
+      const listener = aiListeners.get(chatId);
+      if (!listener) return;
+      try {
+        listener(message.event, chatId);
+      } catch (err) {
+        logWarn("plugin ai event listener failed", err);
+      }
+      const kind = message.event && message.event.kind;
+      if (kind === "done" || kind === "error") aiListeners.delete(chatId);
+    });
+  } catch (err) {
+    logWarn("page-ask bus listener failed", err);
   }
 
   // plugin_op route (v2.25): the service worker relays agent tool calls that

@@ -10,7 +10,11 @@ import { CSS_PATH_FN } from './inspect-core.js';
 import * as consent from './consent.js';
 import { createPanelRouter, windowIdFromPortName } from './panel-router.js';
 import { PRELOAD_PRESETS } from './stealth.js';
-import * as translate from './translate.js';
+import { getService, listServices } from './plugin-services.js';
+import './translation-service.js';
+import './notes-service.js';
+import './media-service.js';
+import './ai-service.js';
 import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
@@ -85,7 +89,7 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) 
 // it serves instead of its own window's active tab.
 function openPanel(tabId) {
   const popup = () => {
-    const url = `${chrome.runtime.getURL('panel/sidepanel.html')}?bind=${tabId}`;
+    const url = `${chrome.runtime.getURL('sidepanel.html')}?bind=${tabId}`;
     chrome.windows.create({ url, type: 'popup', width: 420, height: 720 }).catch((err) => {
       console.warn('[agentbrowser] popup panel open failed', err);
     });
@@ -403,15 +407,11 @@ async function cropShot(dataUrl, rect, viewport) {
 
 const REVIVE_FLAG = 'contentScriptsRevived';
 const CONTENT_SCRIPTS = [
-  'content/plugin-bus.js',
-  'content/float-guard.js',
-  'content/selection.js',
-  'content/annotation.js',
-  'content/video-ask.js',
-  'content/notes.js',
-  'content/margin.js',
+  'content-scripts/content.js',
+  'content-scripts/selection.js',
+  'content-scripts/video-ask.js',
 ];
-const CONTENT_STYLES = ['ui/ac-tokens.css', 'content/float-theme.css', 'content/annotation.css'];
+const CONTENT_STYLES = ['content-scripts/content.css'];
 
 // The dead scripts' DOM mounts survive on the page — drop our fixed-id
 // floaters so the revived scripts mount one copy each. The annotation layer
@@ -440,7 +440,7 @@ async function reviveContentScripts() {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: () => {
-          for (const el of document.querySelectorAll("[id^='agentbrowser-']")) {
+          for (const el of document.querySelectorAll("[id^='agentbrowser-'], [data-agentbrowser-ui]")) {
             if (el.id === 'agentbrowser-ann-layer') continue;
             el.remove();
           }
@@ -514,11 +514,7 @@ async function resolveMenuSelection(info, tab) {
       try {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id, frameIds: [frameId] },
-          files: ['content/selection.js'],
-        });
-        await chrome.scripting.insertCSS({
-          target: { tabId: tab.id, frameIds: [frameId] },
-          files: ['content/selection.css'],
+          files: ['content-scripts/selection.js'],
         });
       } catch (injectErr) {
         console.warn(
@@ -612,22 +608,9 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // --- annotations -------------------------------------------------------------
 //
-// The annotate* tools and annotation comments ride the content script in
-// annotation.js. Comments become chat turns whose chatId starts with "ann-";
-// annChats maps them back to their tab so the streamed reply is delivered to
-// the card on the page instead of the panel.
-
-const annChats = new Map(); // chatId -> { tabId, annId }
-// Learn popup chats (chatId 'learn-<tabId>'): 汇总/弹幕热议 generations
-// stream back to the page dialog, same pattern as annChats.
-// Page-ask chats (v2.25): pg-<tabId>-<n> streams back to the tab's margin
-// cards instead of the side panel — same prefix route as ann-/learn-.
-const pgChats = new Map(); // chatId -> {tabId}
-let pgSeq = 0;
-
-const learnChats = new Map(); // chatId -> { tabId }
-let learnChatSeq = 0; // nonce so each generation is a fresh chat, not a turn
-
+// Annotation comments and page-scoped plugin asks are owned by the AI host
+// service; media learn chats are owned by the media service. Both stream
+// events back to the originating page instead of the panel.
 // --- tab recording (v2.7) ---------------------------------------------------
 // recordings: tabId -> { startedAt, markers: [{t,x,y,kind}] }. Markers are
 // pushed by coordinate-bearing tool dispatchers, so a zoom/pan edit track can
@@ -702,15 +685,8 @@ function settleRecorder(op, message) {
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => {
-  for (const [chatId, ann] of annChats) {
-    if (ann.tabId === tabId) annChats.delete(chatId);
-  }
-  for (const [chatId, learn] of learnChats) {
-    if (learn.tabId === tabId) learnChats.delete(chatId);
-  }
-  for (const [chatId, pg] of pgChats) {
-    if (pg.tabId === tabId) pgChats.delete(chatId);
-  }
+  getService('media').onTabRemoved(tabId);
+  getService('ai').onTabRemoved(tabId);
   recordings.delete(tabId);
 });
 
@@ -765,7 +741,7 @@ async function ensureOffscreen() {
   if (!creatingOffscreen) {
     creatingOffscreen = chrome.offscreen
       .createDocument({
-        url: 'offscreen/offscreen.html',
+        url: 'offscreen.html',
         reasons: ['WORKERS'],
         justification: 'persistent WebSocket to local agent hub',
       })
@@ -849,40 +825,28 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // --- hub <-> panel routing --------------------------------------------------
 
 // Wires the translate coordinator once sendToOffscreen/postToPanel exist.
-translate.wireHub({
+const translateService = () => getService('translate');
+translateService().wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
   postToPanel: (message) => postToPanel(message),
+});
+getService('notes').wireHub({
+  sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
+});
+getService('media').wireHub({
+  sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
+  isHubConnected: () => hubConnected,
+  startChat: (payload) => dispatchChat(payload),
+  getAdapter: () => lastPanelAdapter,
+  getHubHttpBase: () => hubHttpBase,
+});
+getService('ai').wireCore({
+  startChat: (payload) => dispatchChat(payload),
+  getAdapter: () => lastPanelAdapter,
 });
 subtitle.wireHub({
   sendToHub: (payload) => sendToOffscreen({ target: 'offscreen', cmd: 'send', payload }),
 });
-
-// Selection toolbar's 翻译 item: a one-shot translate_request whose result
-// goes back to the content script's sendMessage response, not into the page
-// engine. Map reqId -> settle(sendResponse); ids are "ts-<tab>-<n>".
-const translateAsks = new Map();
-let translateAskSeq = 0;
-
-// Learn popup's bilingual cue list: same translate_request path but many
-// items (chunked per content-script call); ids are "lc-<tab>-<n>" and the
-// whole results map goes back, not just results['0'].
-const learnTrAsks = new Map();
-let learnTrAskSeq = 0;
-
-// Selection popup's 词典/长难句: one-shot analyze_request (ids "an-"), same
-// settle-map pattern as translate_ask.
-const analyzeAsks = new Map();
-let analyzeAskSeq = 0;
-
-// Media menu 下载视频: reqId -> tabId so the hub's media_download_result
-// can be pushed back to the tab that asked (minutes-long; no response held).
-const mediaDlTabs = new Map();
-
-// Notes plugin (v2.23): note_op calls from the page sidebar are relayed to
-// the hub over the offscreen socket; results go back to the asking tab via
-// chrome.tabs.sendMessage (target 'notes'), not the message response, so
-// nothing is held open across the network hop.
-const noteOpTabs = new Map(); // reqId -> {tabId, timer}
 
 function pluginInfo(id) {
   const ps = (lastCapabilities && lastCapabilities.plugins) || [];
@@ -932,8 +896,82 @@ function pluginStateResponse(id, sendResponse) {
   });
 }
 
+const pluginRuntimeStates = new Map(); // plugin id -> last lifecycle state broadcast to tabs
+let pluginRuntimeInitialized = false;
+
+function deliverPluginState(tabId, state) {
+  chrome.tabs.sendMessage(tabId, {
+    target: 'plugin-lifecycle',
+    cmd: 'state',
+    id: state.id,
+    enabled: state.enabled,
+    ui: state.ui || {},
+  }).catch((err) => {
+    const text = String((err && err.message) || err);
+    if (!/Receiving end does not exist|Could not establish connection/i.test(text)) {
+      console.warn('[agentbrowser] plugin lifecycle delivery failed', err);
+    }
+  });
+}
+
+async function broadcastPluginState(state) {
+  let tabs;
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch (err) {
+    console.warn('[agentbrowser] plugin lifecycle tab query failed', err);
+    return;
+  }
+  for (const tab of tabs) {
+    if (tab && tab.id != null) deliverPluginState(tab.id, state);
+  }
+}
+
+function syncPluginRuntimeStates(rows) {
+  const next = new Map();
+  for (const raw of Array.isArray(rows) ? rows : []) {
+    if (!raw || typeof raw.id !== 'string' || !raw.id) continue;
+    next.set(raw.id, {
+      id: raw.id,
+      enabled: raw.enabled === true,
+      ui: raw.ui && typeof raw.ui === 'object' ? raw.ui : {},
+    });
+  }
+  const changes = [];
+  if (!pluginRuntimeInitialized) {
+    changes.push(...next.values());
+  } else {
+    for (const state of next.values()) {
+      const prev = pluginRuntimeStates.get(state.id);
+      if (!prev || prev.enabled !== state.enabled || JSON.stringify(prev.ui) !== JSON.stringify(state.ui)) {
+        changes.push(state);
+      }
+    }
+    for (const id of pluginRuntimeStates.keys()) {
+      if (!next.has(id)) changes.push({ id, enabled: false, ui: {} });
+    }
+  }
+  pluginRuntimeStates.clear();
+  for (const state of next.values()) pluginRuntimeStates.set(state.id, state);
+  pluginRuntimeInitialized = true;
+  for (const state of changes) {
+    void broadcastPluginState(state);
+    for (const [, service] of listServices()) {
+      if (typeof service.onPluginState !== 'function') continue;
+      try {
+        Promise.resolve(service.onPluginState(state)).catch((err) => {
+          console.warn('[agentbrowser] background plugin state handler failed', err);
+        });
+      } catch (err) {
+        console.warn('[agentbrowser] background plugin state handler failed', err);
+      }
+    }
+  }
+}
+
 function handlePluginsList(payload) {
   const list = Array.isArray(payload.plugins) ? payload.plugins : [];
+  syncPluginRuntimeStates(list);
   // Merge into the capabilities view so later queries answer immediately.
   lastCapabilities = { ...(lastCapabilities || {}), plugins: list };
   if (pluginStateTimer) {
@@ -945,56 +983,6 @@ function handlePluginsList(payload) {
     const p = pluginInfo(w.id) || {};
     w.respond({ enabled: pluginEnabled(w.id), ui: p.ui || {} });
   }
-}
-
-function handleNoteOpMessage(tabId, message) {
-  const reqId = String(message.reqId || '');
-  if (!reqId || tabId == null) return;
-  const timer = setTimeout(() => {
-    if (noteOpTabs.delete(reqId)) {
-      chrome.tabs
-        .sendMessage(tabId, {
-          target: 'notes',
-          cmd: 'op_result',
-          reqId,
-          ok: false,
-          error: 'note_op timeout',
-        })
-        .catch((err) => console.warn('[agentbrowser] note_op timeout delivery failed', err));
-    }
-  }, 30000);
-  noteOpTabs.set(reqId, { tabId, timer });
-  const payload = { type: 'note_op', reqId, op: message.op };
-  for (const k of [
-    'id', 'q', 'tag', 'domain', 'url', 'limit', 'title', 'content', 'text',
-    'tags', 'name', 'data', 'prefix', 'suffix', 'anchor', 'color', 'markId', 'scope',
-  ]) {
-    if (message[k] !== undefined) payload[k] = message[k];
-  }
-  sendToOffscreen({ target: 'offscreen', cmd: 'send', payload });
-}
-
-function handleTranslateAsk(tabId, text, sendResponse) {
-  const reqId = `ts-${tabId}-${++translateAskSeq}`;
-  const timer = setTimeout(() => {
-    if (translateAsks.delete(reqId)) {
-      sendResponse({ success: false, error: 'translate timeout' });
-    }
-  }, 20000);
-  translateAsks.set(reqId, (res) => {
-    clearTimeout(timer);
-    sendResponse(res);
-  });
-  sendToOffscreen({
-    target: 'offscreen',
-    cmd: 'send',
-    payload: {
-      type: 'translate_request',
-      id: reqId,
-      tabId,
-      items: [{ tid: '0', text: String(text).slice(0, 4000) }],
-    },
-  });
 }
 
 function postToPanel(message) {
@@ -1053,55 +1041,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     );
     return true;
   }
-  if (message.cmd === 'note_op') {
-    handleNoteOpMessage(sender && sender.tab && sender.tab.id, message);
-    sendResponse({ success: true });
-    return true;
-  }
-  if (message.cmd === 'notes_state') {
-    pluginStateResponse('notes', sendResponse);
-    return true;
-  }
   if (message.cmd === 'plugin_state') {
     // Generic per-plugin gate (v2.25): any content plugin resolves its
     // hub-side enabled flag the same way notes does.
     pluginStateResponse(String(message.id || ''), sendResponse);
-    return true;
-  }
-  if (message.cmd === 'analyze_ask') {
-    const tabId = sender && sender.tab && sender.tab.id;
-    const mode = message.mode === 'dict' || message.mode === 'parse' ? message.mode : null;
-    if (tabId == null || !mode || !message.text) {
-      sendResponse({ success: false, error: 'bad analyze_ask' });
-      return true;
-    }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
-      }
-      const reqId = `an-${tabId}-${++analyzeAskSeq}`;
-      const timer = setTimeout(() => {
-        if (analyzeAsks.delete(reqId)) {
-          sendResponse({ success: false, error: 'analyze timeout' });
-        }
-      }, 30000);
-      analyzeAsks.set(reqId, (res) => {
-        clearTimeout(timer);
-        sendResponse(res);
-      });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: {
-          type: 'analyze_request',
-          id: reqId,
-          tabId,
-          mode,
-          text: String(message.text).slice(0, 4000),
-        },
-      });
-    });
     return true;
   }
   if (message.cmd === 'selection_clear') {
@@ -1133,19 +1076,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
     return true;
   }
-  if (message.cmd === 'translate_ask') {
+  if (message.cmd === 'service_call') {
     const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.text) {
-      sendResponse({ success: false, error: 'no tab' });
+    const serviceId = String(message.service || '');
+    const op = String(message.op || '');
+    if (tabId == null || !serviceId || !op) {
+      sendResponse({ success: false, error: 'bad service_call' });
       return true;
     }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
+    let service;
+    try {
+      service = getService(serviceId);
+    } catch (err) {
+      console.warn('[agentbrowser] service_call failed', err);
+      sendResponse({ success: false, error: String((err && err.message) || err) });
+      return true;
+    }
+    const invokeService = () => {
+      try {
+        if (typeof service.invoke === 'function') {
+          service.invoke(tabId, op, message.args || {}, sendResponse);
+          return;
+        }
+        const invoke = service.invoke && service.invoke[op];
+        if (typeof invoke !== 'function') {
+          sendResponse({ success: false, error: `unknown service operation: ${serviceId}.${op}` });
+          return;
+        }
+        invoke(tabId, message.args || {}, sendResponse, sender);
+      } catch (err) {
+        console.warn('[agentbrowser] service_call failed', err);
+        sendResponse({ success: false, error: String((err && err.message) || err) });
       }
-      handleTranslateAsk(tabId, message.text, sendResponse);
-    });
+    };
+    if (service.requiresHub === false) {
+      invokeService();
+    } else {
+      waitForHubConnected().then((ok) => {
+        if (!ok) {
+          sendResponse({ success: false, error: 'hub not connected' });
+          return;
+        }
+        invokeService();
+      });
+    }
     return true;
   }
   if (message.cmd === 'video_ask') {
@@ -1160,239 +1134,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (ok) => sendResponse({ success: ok }),
       () => sendResponse({ success: false })
     );
-    return true;
-  }
-  if (message.cmd === 'video_download') {
-    // Media menu's 下载视频: fire-and-forget to the hub (yt-dlp), the result
-    // returns later as a 'media_download_result' hub message — downloads can
-    // take minutes, so we do not hold sendResponse.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.url || !/^https?:\/\//.test(message.url)) {
-      sendResponse({ success: false, error: 'no tab/url' });
-      return true;
-    }
-    waitForHubConnected().then((ok) => {
-      if (!ok) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return;
-      }
-      const id = String(message.id || `dl-${tabId}-${Date.now()}`);
-      const timer = setTimeout(() => {
-        if (mediaDlTabs.delete(id)) {
-          chrome.tabs
-            .sendMessage(tabId, {
-              target: 'video-ask',
-              cmd: 'download_result',
-              ok: false,
-              error: 'download timed out',
-            })
-            .catch((err) => console.warn('[agentbrowser] download timeout notify failed', err));
-        }
-      }, 11 * 60 * 1000); // just past the hub's 10min yt-dlp cap
-      mediaDlTabs.set(id, { tabId, timer });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: { type: 'media_download', id, url: String(message.url) },
-      });
-      sendResponse({ success: true, started: true });
-    });
-    return true;
-  }
-  if (message.cmd === 'subtitle_fetch') {
-    // Media menu's 获取字幕/弹幕: probe + fetch + build the file body, then
-    // hand it to chrome.downloads — quick enough to hold sendResponse.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null) {
-      sendResponse({ success: false, error: 'no tab' });
-      return true;
-    }
-    subtitle
-      .fetchDownload(tabId, String(message.kind || 'subs'))
-      .then(async (r) => {
-        // octet-stream keeps the intended .srt/.xml extension — a text/plain
-        // data URL makes Chrome rewrite the download to .txt.
-        const url = 'data:application/octet-stream;charset=utf-8,' + encodeURIComponent(r.text);
-        await chrome.downloads.download({
-          url,
-          filename: r.filename,
-          saveAs: false,
-        });
-        sendResponse({ success: true, name: r.filename });
-      })
-      .catch((err) =>
-        sendResponse({
-          success: false,
-          error: String((err && err.message) || err),
-        })
-      );
-    return true;
-  }
-  if (message.cmd === 'learn_ask') {
-    // Learn popup: 'cues' returns the track for the 字幕 tab; 'summary' and
-    // 'danmaku' gather the transcript/danmaku here and start a hub chat
-    // whose streamed reply lands back in the popup via learn_event.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null) {
-      sendResponse({ success: false, error: 'no tab' });
-      return true;
-    }
-    const kind = String(message.kind || 'cues');
-    if (kind === 'cues') {
-      subtitle.fetchSubs(tabId).then(
-        (r) =>
-          sendResponse({ success: true, site: r.site, track: r.track, cues: r.cues }),
-        (err) =>
-          sendResponse({ success: false, error: String((err && err.message) || err) })
-      );
-      return true;
-    }
-    if (kind === 'cues_translate') {
-      // Bilingual cue rows: relay the content script's text chunk to the
-      // hub translate service; results map tid -> translated text.
-      const items = Array.isArray(message.items) ? message.items.slice(0, 64) : [];
-      if (!items.length) {
-        sendResponse({ success: false, error: 'no items' });
-        return true;
-      }
-      if (!hubConnected) {
-        sendResponse({ success: false, error: 'hub not connected' });
-        return true;
-      }
-      const reqId = `lc-${tabId}-${++learnTrAskSeq}`;
-      const timer = setTimeout(() => {
-        if (learnTrAsks.delete(reqId)) {
-          sendResponse({ success: false, error: 'translate timeout' });
-        }
-      }, 30000);
-      learnTrAsks.set(reqId, (res) => {
-        clearTimeout(timer);
-        sendResponse(res);
-      });
-      sendToOffscreen({
-        target: 'offscreen',
-        cmd: 'send',
-        payload: {
-          type: 'translate_request',
-          id: reqId,
-          tabId,
-          items: items.map((t, i) => ({ tid: String(i), text: String(t).slice(0, 2000) })),
-        },
-      });
-      return true;
-    }
-    if (!hubConnected) {
-      sendResponse({ success: false, error: 'hub not connected' });
-      return true;
-    }
-    const title = String(message.title || (sender.tab && sender.tab.title) || 'this video');
-    const gather =
-      kind === 'danmaku'
-        ? subtitle.fetchDanmaku(tabId).then((r) => {
-            const step = Math.max(1, Math.floor(r.entries.length / 350));
-            const lines = r.entries
-              .filter((_, i) => i % step === 0)
-              .map((e) => `${Math.round(e.t)}s: ${e.text}`)
-              .join('\n');
-            return (
-              `你是弹幕舆情助手。这是视频「${title}」的弹幕（时间:内容，等距抽样 ${r.entries.length} 条）。` +
-              '用中文回答：观众在激烈讨论什么？归纳 3-5 个热议话题、各自观点倾向和出现的大致时间段。\n\n' +
-              lines
-            );
-          })
-        : subtitle.transcriptExcerpt(tabId).then((r) =>
-            `你是视频学习助手。这是视频「${title}」的字幕转写（时间线对齐节选）。` +
-            '用中文汇总：1) 主题概述 2) 分节要点 3) 三个值得记住的结论。\n\n' +
-            r.text
-          );
-    gather
-      .then((prompt) => {
-        const chatId = `learn-${tabId}-${++learnChatSeq}`;
-        learnChats.set(chatId, { tabId });
-        dispatchChat({
-          type: 'chat',
-          chatId,
-          text: prompt,
-          adapter: lastPanelAdapter || undefined,
-          context: {
-            currentTab: {
-              tabId,
-              url: (sender.tab && sender.tab.url) || '',
-              title,
-            },
-          },
-        });
-        sendResponse({ success: true, started: true });
-      })
-      .catch((err) =>
-        sendResponse({ success: false, error: String((err && err.message) || err) })
-      );
-    return true;
-  }
-  if (message.cmd === 'page_ask') {
-    // In-page ask (v2.25): the margin host (or any page plugin) starts a
-    // chat whose events stream back to the tab as {target:'page-ask'}
-    // instead of opening the side panel.
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.text) {
-      sendResponse({ success: false, error: 'missing tabId/text' });
-      return true;
-    }
-    // Follow-up turns reuse the same pg- chatId so the card's thread
-    // continues in the hub; only fresh asks mint a new id.
-    let chatId = String(message.chatId || "");
-    if (!/^pg-\d+-\d+$/.test(chatId) || (pgChats.get(chatId) || {}).tabId !== tabId) {
-      chatId = `pg-${tabId}-${++pgSeq}`;
-      pgChats.set(chatId, { tabId });
-    }
-    dispatchChat({
-      type: 'chat',
-      chatId,
-      text: String(message.text),
-      adapter: message.adapter || lastPanelAdapter || undefined,
-      context: {
-        currentTab: {
-          tabId,
-          url: (sender.tab && sender.tab.url) || '',
-          title: (sender.tab && sender.tab.title) || '',
-        },
-        selection: message.selection || undefined,
-      },
-    });
-    sendResponse({ success: true, chatId });
-    return true;
-  }
-  if (message.cmd === 'annotation_comment') {
-    const tabId = sender && sender.tab && sender.tab.id;
-    if (tabId == null || !message.annId || !message.text) {
-      sendResponse({ success: false, error: 'missing tabId/annId/text' });
-      return true;
-    }
-    // Same annotation, same chatId — a second comment continues the thread.
-    const chatId = `ann-${message.annId}-${tabId}`;
-    annChats.set(chatId, { tabId, annId: message.annId });
-    const ann = message.annotation || {};
-    const text =
-      'The user commented on an annotation on the page you are reading together.\n' +
-      `Mark: ${ann.style || 'annotation'} on """${ann.quote || ''}"""\n` +
-      (ann.comment ? `The mark's note: ${ann.comment}\n` : '') +
-      `User's comment: ${message.text}\n` +
-      'Reply conversationally — your answer streams back onto the annotation card on the page. ' +
-      'Use annotate_reply for a short targeted reply, or just answer directly.';
-    dispatchChat({
-      type: 'chat',
-      chatId,
-      text,
-      adapter: lastPanelAdapter || undefined,
-      context: {
-        currentTab: {
-          tabId,
-          url: sender.tab.url || '',
-          title: sender.tab.title || '',
-        },
-      },
-    });
-    sendResponse({ success: true });
     return true;
   }
   if (message.cmd === 'ws_status') {
@@ -1431,10 +1172,12 @@ function handleHubMessage(payload) {
     emitChatEvent(payload.chatId, payload.event, payload.browser);
   } else if (payload.type === 'plugins') {
     handlePluginsList(payload);
+    postToPanel(payload);
   } else if (payload.type === 'capabilities') {
     // Relayed verbatim — except in direct mode, where the panel keeps the
     // synthetic adapter its chats actually run through.
     lastCapabilities = payload;
+    syncPluginRuntimeStates(payload.plugins);
     direct.enabled().then((on) => {
       if (!on) postToPanel(payload);
     });
@@ -1444,90 +1187,20 @@ function handleHubMessage(payload) {
   } else if (payload.type === 'chat_list' || payload.type === 'chat_resumed') {
     postToPanel(payload);
   } else if (payload.type === 'translate_result') {
-    const id = String(payload.id || '');
-    if (id.startsWith('ts-')) {
-      const settle = translateAsks.get(id);
-      translateAsks.delete(id);
-      if (settle) {
-        if (payload.error) {
-          settle({ success: false, error: String(payload.error) });
-        } else {
-          const results = payload.results || {};
-          const text = results['0'] || Object.values(results)[0] || '';
-          // An empty or sentinel result is a failure for a one-shot ask —
-          // report it instead of settling success with no text to show.
-          if (text === '{{NO_TRANSLATION_NEEDED}}') {
-            settle({ success: false, error: 'text is already in the target language' });
-          } else if (!text) {
-            settle({ success: false, error: 'provider returned nothing' });
-          } else {
-            settle({ success: true, text });
-          }
-        }
-      }
-    } else if (id.startsWith('lc-')) {
-      const settle = learnTrAsks.get(id);
-      learnTrAsks.delete(id);
-      if (settle) {
-        if (payload.error) {
-          settle({ success: false, error: String(payload.error) });
-        } else {
-          settle({ success: true, results: payload.results || {} });
-        }
-      }
-    } else if (!subtitle.onResult(payload)) {
-      translate.onResult(payload);
+    if (!translateService().onResult(payload) && !subtitle.onResult(payload)) {
+      console.warn('[agentbrowser] unmatched translate_result dropped', payload.id);
     }
   } else if (payload.type === 'note_op_result') {
-    const rec = noteOpTabs.get(String(payload.reqId || ''));
-    noteOpTabs.delete(String(payload.reqId || ''));
-    if (rec) {
-      clearTimeout(rec.timer);
-      chrome.tabs
-        .sendMessage(rec.tabId, {
-          target: 'notes',
-          cmd: 'op_result',
-          reqId: payload.reqId,
-          ok: payload.ok === true,
-          result: payload.result,
-          error: payload.error,
-        })
-        .catch((err) => console.warn('[agentbrowser] note_op_result delivery failed', err));
+    if (!getService('notes').onResult(payload)) {
+      console.warn('[agentbrowser] unmatched note_op_result dropped', payload.reqId);
     }
   } else if (payload.type === 'analyze_result') {
-    const settle = analyzeAsks.get(String(payload.id || ''));
-    analyzeAsks.delete(String(payload.id || ''));
-    if (settle) {
-      if (payload.error) {
-        settle({ success: false, error: String(payload.error) });
-      } else {
-        settle({ success: true, text: payload.text, segments: payload.segments });
-      }
+    if (!translateService().onAnalyzeResult(payload)) {
+      console.warn('[agentbrowser] unmatched analyze_result dropped', payload.id);
     }
   } else if (payload.type === 'media_download_result') {
-    const rec = mediaDlTabs.get(String(payload.id || ''));
-    mediaDlTabs.delete(String(payload.id || ''));
-    if (rec) {
-      clearTimeout(rec.timer);
-      const notify = (ok, extra) =>
-        chrome.tabs
-          .sendMessage(rec.tabId, { target: 'video-ask', cmd: 'download_result', ok, ...extra })
-          .catch((err) => console.warn('[agentbrowser] download_result delivery failed', err));
-      if (payload.ok && payload.dl) {
-        // Hand the hub-served file to the browser's own download manager so
-        // it lands in Downloads and shows in the download history.
-        const name = String(payload.file || '').split(/[\\/]/).pop() || 'video';
-        chrome.downloads
-          .download({ url: hubHttpBase + payload.dl, filename: name, saveAs: false })
-          .then(() => notify(true, { file: name }))
-          .catch((err) =>
-            notify(false, {
-              error: `browser download failed: ${(err && err.message) || err}`,
-            })
-          );
-      } else {
-        notify(!!payload.ok, { file: payload.file, error: payload.error });
-      }
+    if (!getService('media').onDownloadResult(payload)) {
+      console.warn('[agentbrowser] unmatched media_download_result dropped', payload.id);
     }
   } else if (payload.type === 'summary_result') {
     subtitle.onSummary(payload);
@@ -1738,6 +1411,11 @@ chrome.runtime.onConnect.addListener((port) => {
         if (on) postToPanel({ type: 'chat_list', chats: [] });
         else sendToOffscreen({ target: 'offscreen', cmd: 'send', payload: msg });
       });
+    } else if (msg.type === 'plugins_list' || msg.type === 'plugin_set') {
+      direct.enabled().then((on) => {
+        if (on) postToPanel({ type: 'plugins', plugins: [] });
+        else sendToOffscreen({ target: 'offscreen', cmd: 'send', payload: msg });
+      });
     } else if (msg.type === 'chat_resume') {
       // Direct mode keeps no transcripts — resume always reports not-found
       // so the panel falls back to a fresh chat.
@@ -1755,11 +1433,11 @@ chrome.runtime.onConnect.addListener((port) => {
     } else if (msg.type === 'ui_translate') {
       (async () => {
         try {
-          const tabId = await resolveTabId(null);
+          const tabId = await resolveTabId(msg.tabId);
           if (msg.action === 'stop') {
-            await translate.stop(tabId);
+            await translateService().stop(tabId);
           } else if (msg.action === 'status') {
-            postToPanel({ type: 'translate_progress', tabId, ...(await translate.status(tabId)) });
+            postToPanel({ type: 'translate_progress', tabId, ...(await translateService().status(tabId)) });
             return;
           } else {
             if (msg.cfg && typeof msg.cfg === 'object') {
@@ -1767,7 +1445,7 @@ chrome.runtime.onConnect.addListener((port) => {
                 .set({ abTranslate: msg.cfg })
                 .catch((err) => console.warn('[agentbrowser] translate prefs save failed', err));
             }
-            await translate.start(tabId, msg.cfg || {});
+            await translateService().start(tabId, msg.cfg || {});
           }
         } catch (err) {
           console.warn('[agentbrowser] ui_translate failed', err);
@@ -2506,24 +2184,24 @@ const TOOLS = {
 
   async page_translate(args) {
     const tabId = await resolveTabId(args.tabId);
-    const r = await translate.start(tabId, args);
+    const r = await translateService().start(tabId, args);
     return { tabId, running: true, ...(r || {}) };
   },
 
   async page_translate_stop(args) {
     const tabId = await resolveTabId(args.tabId);
-    return { tabId, ...(await translate.stop(tabId)) };
+    return { tabId, ...(await translateService().stop(tabId)) };
   },
 
   async translate_para(args) {
     const tabId = await resolveTabId(args.tabId);
     if (args.tid == null) throw new Error('translate_para needs tid');
-    return { tabId, ...(await translate.translatePara(tabId, args.tid)) };
+    return { tabId, ...(await translateService().translatePara(tabId, args.tid)) };
   },
 
   async translate_status(args) {
     const tabId = await resolveTabId(args.tabId);
-    return { tabId, ...(await translate.status(tabId)) };
+    return { tabId, ...(await translateService().status(tabId)) };
   },
 
   // --- video subtitles (v2.16) ----------------------------------------------
@@ -2572,47 +2250,8 @@ async function executeTool(tool, args, permissions) {
 // learn-* chats stream back to the page that started them, the rest go to
 // the panel that owns the chat.
 function emitChatEvent(chatId, event, browser) {
-  const ann = annChats.get(chatId);
-  if (ann) {
-    chrome.tabs
-      .sendMessage(ann.tabId, {
-        target: 'annotation',
-        cmd: 'event',
-        annId: ann.annId,
-        event,
-      })
-      .catch((err) => {
-        console.warn('[agentbrowser] annotation event delivery failed', err);
-      });
-    return;
-  }
-  const pg = pgChats.get(chatId);
-  if (pg) {
-    chrome.tabs
-      .sendMessage(pg.tabId, {
-        target: 'page-ask',
-        cmd: 'event',
-        chatId,
-        event,
-      }, { frameId: 0 })
-      .catch((err) => {
-        console.warn('[agentbrowser] page-ask event delivery failed', err);
-      });
-    return;
-  }
-  const learn = learnChats.get(chatId);
-  if (learn) {
-    chrome.tabs
-      .sendMessage(learn.tabId, {
-        target: 'video-ask',
-        cmd: 'learn_event',
-        event,
-      })
-      .catch((err) => {
-        console.warn('[agentbrowser] learn event delivery failed', err);
-      });
-    return;
-  }
+  if (getService('ai').handleChatEvent(chatId, event)) return;
+  if (getService('media').handleChatEvent(chatId, event)) return;
   postToPanel({ type: 'chat_event', chatId, browser, event });
 }
 

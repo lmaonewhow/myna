@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOLS } from '../../server/hub/tools.mjs';
@@ -8,6 +8,7 @@ import { TOOLS } from '../../server/hub/tools.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === '.git') continue;
     const file = path.join(dir, name);
@@ -53,10 +54,10 @@ function lineOf(source, index) {
   return source.slice(0, index).split('\n').length;
 }
 
-test('production JavaScript has no empty catch blocks', () => {
-  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+test('production JavaScript and TypeScript have no empty catch blocks', () => {
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared'), path.join(root, 'components'), path.join(root, 'composables'), path.join(root, 'lib')]
     .flatMap((dir) => walk(dir))
-    .filter((file) => /\.(?:js|mjs)$/.test(file));
+    .filter((file) => /\.(?:js|mjs|ts)$/.test(file));
   const failures = [];
   for (const file of files) {
     const source = readFileSync(file, 'utf8');
@@ -98,17 +99,18 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['extension/content/float-theme.css', 16],
     ['extension/content/margin.js', 9],
     ['extension/content/notes.js', 7],
-    ['extension/content/selection.js', 8],
+    ['entrypoints/content-shared/SelectionIsland.vue', 8],
+    ['entrypoints/content-shared/content-ui.css', 4],
+    ['entrypoints/admin/App.vue', 6],
     ['extension/icons/make-icons.mjs', 1],
     ['extension/page/subtitle-engine.js', 2],
     ['extension/ui/ac-tokens.css', 16],
-    ['server/hub/admin.html', 5],
     ['server/plugins/margin/plugin.json', 6],
     ['server/plugins/notes/plugin.json', 5],
   ]);
-  const files = [path.join(root, 'extension'), path.join(root, 'server')]
+  const files = [path.join(root, 'extension'), path.join(root, 'server'), path.join(root, 'entrypoints'), path.join(root, 'shared'), path.join(root, 'components'), path.join(root, 'composables'), path.join(root, 'lib')]
     .flatMap((dir) => walk(dir))
-    .filter((file) => /\.(?:js|mjs|css|html|json)$/.test(file));
+    .filter((file) => /\.(?:js|mjs|ts|css|html|json|vue)$/.test(file));
   const failures = [];
   const hex = /#[0-9a-fA-F]{3,8}\b/g;
   for (const file of files) {
@@ -118,4 +120,132 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     if (count > max) failures.push(`${rel}: ${count} hex literals, allowance ${max}`);
   }
   assert.deepEqual(failures, []);
+});
+
+
+test('service worker consumes translation through the background service registry', () => {
+  const sw = readFileSync(path.join(root, 'extension/background/sw.js'), 'utf8');
+  const registry = readFileSync(path.join(root, 'extension/background/plugin-services.js'), 'utf8');
+  const translation = readFileSync(path.join(root, 'extension/background/translation-service.js'), 'utf8');
+  assert.equal(/import \* as translate from ['"]\.\/translate\.js['"]/.test(sw), false);
+  assert.equal(/translate\.(?:start|stop|status|translatePara|onResult|wireHub|ask|askBatch)/.test(sw), false);
+  assert.ok(sw.includes("getService('translate')"));
+  assert.ok(sw.includes("cmd === 'service_call'"));
+  assert.equal(/cmd === 'translate_ask'/.test(sw), false);
+  assert.equal(/cmd === 'note_op'/.test(sw), false);
+  assert.equal(/cmd === 'notes_state'/.test(sw), false);
+  assert.equal(/cmd === 'analyze_ask'/.test(sw), false);
+  assert.equal(/cmd === 'video_download'/.test(sw), false);
+  assert.equal(/cmd === 'subtitle_fetch'/.test(sw), false);
+  assert.equal(/cmd === 'learn_ask'/.test(sw), false);
+  assert.equal(/cmd === 'page_ask'/.test(sw), false);
+  assert.equal(/cmd === 'annotation_comment'/.test(sw), false);
+  assert.ok(sw.includes("getService('ai')"));
+  assert.ok(sw.includes("getService('media')"));
+  assert.ok(sw.includes("getService('notes')"));
+  assert.ok(registry.includes('registerService'));
+  assert.ok(translation.includes("registerService('translate'"));
+  const routedCommands = [...sw.matchAll(/cmd === '([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(routedCommands)], [
+    'plugin_state',
+    'record_error',
+    'record_result',
+    'record_started',
+    'selection_ask',
+    'selection_auto',
+    'selection_clear',
+    'selection_context_cache',
+    'service_call',
+    'video_ask',
+    'ws_message',
+    'ws_status',
+  ]);
+});
+
+
+test('content scripts invoke background features through service_call', () => {
+  for (const rel of ['entrypoints/content-shared/SelectionIsland.vue', 'entrypoints/content-shared/VideoAskIsland.vue']) {
+    const source = readFileSync(path.join(root, rel), 'utf8');
+    assert.equal(source.includes('cmd: "translate_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "analyze_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "note_op"'), false, rel);
+    assert.equal(source.includes('kind: "cues_translate"'), false, rel);
+    assert.equal(source.includes('cmd: "video_download"'), false, rel);
+    assert.equal(source.includes('cmd: "subtitle_fetch"'), false, rel);
+    assert.equal(source.includes('cmd: "learn_ask"'), false, rel);
+    assert.equal(source.includes('cmd: "page_ask"'), false, rel);
+  }
+  const selection = readFileSync(path.join(root, 'entrypoints/content-shared/SelectionIsland.vue'), 'utf8');
+  const videoAsk = readFileSync(path.join(root, 'entrypoints/content-shared/VideoAskIsland.vue'), 'utf8');
+  assert.ok(selection.includes("serviceCall('translate', 'analyze'"));
+  assert.ok(selection.includes("serviceCall('translate', 'ask'"));
+  assert.ok(videoAsk.includes("serviceCall('translate', 'askBatch'"));
+  assert.ok(videoAsk.includes("serviceCall('media'"));
+  assert.ok(videoAsk.includes('learnAnalyze'));
+  const margin = readFileSync(path.join(root, 'extension/content/margin.js'), 'utf8');
+  const pluginBus = readFileSync(path.join(root, 'extension/content/plugin-bus.js'), 'utf8');
+  assert.equal(margin.includes('cmd: "page_ask"'), false);
+  assert.equal(pluginBus.includes('cmd: "page_ask"'), false);
+  assert.ok(margin.includes('service: "ai"'));
+  assert.ok(pluginBus.includes('service: "ai"'));
+  const annotation = readFileSync(path.join(root, 'extension/content/annotation.js'), 'utf8');
+  assert.equal(annotation.includes('cmd: "annotation_comment"'), false);
+  assert.ok(annotation.includes('service: "ai"'));
+  assert.ok(annotation.includes('op: "comment"'));
+  const notes = readFileSync(path.join(root, 'extension/content/notes.js'), 'utf8');
+  assert.equal(notes.includes('cmd: "note_op"'), false);
+  assert.equal(notes.includes('cmd: "notes_state"'), false);
+  assert.ok(notes.includes('service: "notes"'));
+});
+
+
+test('hub core consumes notes through the hub service registry', () => {
+  const hub = readFileSync(path.join(root, 'server/hub/hub.mjs'), 'utf8');
+  const registry = readFileSync(path.join(root, 'server/hub/plugin-services.mjs'), 'utf8');
+  const notesService = readFileSync(path.join(root, 'server/hub/notes-service.mjs'), 'utf8');
+  assert.equal(/import \* as notes from ['"]\.\/notes\.mjs['"]/.test(hub), false);
+  assert.equal(/notes\.(?:listNotes|getNote|saveNote|readAsset)/.test(hub), false);
+  assert.ok(hub.includes('getHubService("notes")'));
+  assert.ok(registry.includes('registerHubService'));
+  assert.ok(notesService.includes('registerHubService("notes"'));
+});
+
+
+test('hub core consumes translation through the hub service registry', () => {
+  const hub = readFileSync(path.join(root, 'server/hub/hub.mjs'), 'utf8');
+  const translationService = readFileSync(path.join(root, 'server/hub/translate-service.mjs'), 'utf8');
+  assert.equal(/import \{ createTranslator \} from ['"]\.\/translate\.mjs['"]/.test(hub), false);
+  assert.ok(hub.includes('getHubService("translate")'));
+  assert.ok(translationService.includes('registerHubService("translate"'));
+});
+
+test('legacy selection and video UI entrypoints stay deleted', () => {
+  for (const rel of ['extension/content/selection.js', 'extension/content/video-ask.js', 'server/hub/admin.html']) {
+    assert.equal(existsSync(path.join(root, rel)), false, `${rel} must not return`);
+  }
+  const content = readFileSync(path.join(root, 'entrypoints/content.ts'), 'utf8');
+  assert.equal(content.includes('content/selection.js'), false);
+  assert.equal(content.includes('content/video-ask.js'), false);
+  const sw = readFileSync(path.join(root, 'extension/background/sw.js'), 'utf8');
+  assert.ok(sw.includes("'content-scripts/selection.js'"));
+  assert.ok(sw.includes("'content-scripts/video-ask.js'"));
+  assert.equal(sw.includes("'content/selection.js'"), false);
+  assert.equal(sw.includes("'content/video-ask.js'"), false);
+});
+
+test('content UI islands use the Vue component framework rather than legacy float DOM', () => {
+  const selection = readFileSync(path.join(root, 'entrypoints/content-shared/SelectionIsland.vue'), 'utf8');
+  const video = readFileSync(path.join(root, 'entrypoints/content-shared/VideoAskIsland.vue'), 'utf8');
+  for (const [rel, source] of [['selection', selection], ['video', video]]) {
+    assert.ok(source.includes("@/components/ui/button"), `${rel} must use shadcn-vue buttons`);
+    assert.ok(source.includes("@/components/ai-elements/message"), `${rel} must render AI output through ai-elements-vue`);
+    for (const legacyClass of ['ab-item', 'ab-menu-item', 'ab-sp-act', 'ab-learn-tab']) {
+      assert.equal(source.includes(legacyClass), false, `${rel} must not recreate .${legacyClass}`);
+    }
+  }
+  for (const rel of ['entrypoints/selection.content.ts', 'entrypoints/video-ask.content.ts']) {
+    const source = readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(source.includes('content-ui.css'), `${rel} must use the content design system`);
+    assert.equal(source.includes('float-theme.css'), false, `${rel} must not import the legacy float theme`);
+  }
 });

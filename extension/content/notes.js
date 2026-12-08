@@ -64,11 +64,11 @@
       }, timeoutMs);
       pendingOps.set(reqId, { resolve, timer });
       chrome.runtime
-        .sendMessage({ target: "sw", cmd: "note_op", reqId, op, ...args })
+        .sendMessage({ target: "sw", cmd: "service_call", service: "notes", op, args: { reqId, ...args } })
         .catch((err) => {
           pendingOps.delete(reqId);
           clearTimeout(timer);
-          logWarn("note_op send failed", err);
+          logWarn("notes service call failed", err);
           resolve({ __error: String(err && err.message) });
         });
     });
@@ -892,7 +892,7 @@
 
   async function checkEnabled() {
     const r = await new Promise((resolve) => {
-      chrome.runtime.sendMessage({ target: "sw", cmd: "notes_state" }, (res) => {
+      chrome.runtime.sendMessage({ target: "sw", cmd: "plugin_state", id: "notes" }, (res) => {
         if (chrome.runtime.lastError) resolve({ enabled: false });
         else resolve(res || { enabled: false });
       });
@@ -911,6 +911,7 @@
   // Optional edge handle (default off — nothing persistent on the page unless
   // the user asks for it).
   let handle = null;
+  let handleWanted = false;
   function syncHandle(on) {
     if (on && enabled !== false) {
       if (!handle) {
@@ -928,18 +929,24 @@
   }
 
   chrome.storage.local.get({ [HANDLE_KEY]: false }, (r) => {
-    if (r[HANDLE_KEY]) syncHandle(true);
+    handleWanted = !!r[HANDLE_KEY];
+    if (handleWanted) syncHandle(true);
   });
   chrome.storage.onChanged.addListener((chg, area) => {
-    if (area === "local" && chg[HANDLE_KEY]) syncHandle(!!chg[HANDLE_KEY].newValue);
+    if (area === "local" && chg[HANDLE_KEY]) {
+      handleWanted = !!chg[HANDLE_KEY].newValue;
+      syncHandle(handleWanted);
+    }
   });
 
   // Plugin contract (v2.24): register toolbar slots on the shared bus and
   // expose the marks engine as a service — AI annotation, 长难句 and other
   // plugins reuse the same anchors/paints via __abPlugins.call('marks', ...).
+  let registered = false;
+
   function registerPlugin() {
     const P = window.__abPlugins;
-    if (!P) return;
+    if (!P || registered) return;
     P.setToolbarActions("notes", [
       { plugin: "notes", id: "hl", icon: "🖌", label: "高亮", run: () => brushSelection(false) },
       { plugin: "notes", id: "annotate", icon: "📝", label: "批注", run: () => brushSelection(true) },
@@ -953,6 +960,7 @@
         },
       },
     ]);
+    registered = true;
     P.provide("marks", {
       // other plugins: paint the live selection or a range as a mark
       paint: (range, opts = {}) =>
@@ -984,12 +992,40 @@
     return { deleted: mid };
   }
 
-  checkEnabled().then((on) => {
-    if (on) {
-      registerPlugin();
-      refreshMarks().catch((e) => logWarn("initial marks restore failed", e));
+  function unregisterPlugin() {
+    const P = window.__abPlugins;
+    if (P) {
+      P.setToolbarActions("notes", []);
+      if (typeof P.unprovide === "function") P.unprovide("marks");
     }
-  });
+    registered = false;
+    hideSidebar();
+    syncHandle(false);
+  }
+
+  function applyPluginState(state) {
+    if (!state) return;
+    enabled = !!state.enabled;
+    window.__abNotesEnabled = enabled;
+    if (state.ui && state.ui.palette) {
+      for (const k of Object.keys(state.ui.palette)) COLORS[k] = String(state.ui.palette[k]);
+    }
+    if (state.ui && state.ui.paletteNames) {
+      for (const k of Object.keys(state.ui.paletteNames)) COLOR_NAMES[k] = String(state.ui.paletteNames[k]);
+    }
+    if (!enabled) {
+      unregisterPlugin();
+      return;
+    }
+    registerPlugin();
+    if (handleWanted) syncHandle(true);
+    refreshMarks().catch((e) => logWarn("marks restore failed", e));
+  }
+
+  checkEnabled().then((on) => applyPluginState({ enabled: on }));
+  if (window.__abPlugins && typeof window.__abPlugins.onPluginState === "function") {
+    window.__abPlugins.onPluginState("notes", applyPluginState);
+  }
 
   // ---- styles (kept inline so the sidebar survives sites that strip sheets) --
   const NOTES_CSS = `

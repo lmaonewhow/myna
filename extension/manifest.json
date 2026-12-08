@@ -29,9 +29,7 @@
         "content/brand.js",
         "content/plugin-bus.js",
         "content/float-guard.js",
-        "content/selection.js",
         "content/annotation.js",
-        "content/video-ask.js",
         "content/notes.js",
         "content/margin.js"
       ],

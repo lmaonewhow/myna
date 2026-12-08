@@ -186,3 +186,24 @@ test('pluginUi: manifest palette ships on describePlugins; config merges per-key
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('capability declarations ship on descriptors and unknown ids are dropped', () => {
+  const translate = describePlugins({}).find((p) => p.id === 'translate');
+  assert.equal(translate.category, 'media');
+  assert.ok(translate.capabilities.uses.includes('host.agent-tools'));
+  assert.ok(translate.capabilities.provides.includes('service.translate'));
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ab-plug-'));
+  try {
+    writePlugin(dir, 'caps', {
+      id: 'caps', name: 'Capabilities', enabled: true, prompt: '',
+      capabilities: { uses: ['host.prompt', 'not.real'], provides: ['service.notes', 'host.prompt'] },
+    });
+    withPluginDir(dir, () => {
+      const caps = describePlugins({}).find((p) => p.id === 'caps');
+      assert.deepEqual(caps.capabilities, { uses: ['host.prompt'], provides: ['service.notes'] });
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

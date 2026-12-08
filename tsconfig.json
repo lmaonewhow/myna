@@ -1,0 +1,21 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "types": [],
+    "resolveJsonModule": true,
+    "esModuleInterop": true
+  },
+  "include": [
+    "entrypoints/**/*.ts",
+    "entrypoints/**/*.vue",
+    "shared/**/*.ts",
+    "components/**/*.ts",
+    "components/**/*.vue",
+    "composables/**/*.ts",
+    "lib/**/*.ts",
+    "wxt.config.ts"
+  ]
+}

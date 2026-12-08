@@ -22,6 +22,11 @@ overrides the built-in. `AGENTCHAT_PLUGINS_DIR` points the user dir elsewhere
   "version": "1.0.0",
   "description": "What this plugin does, shown in the panel/admin surfaces.",
   "enabled": true,
+  "category": "reading",
+  "capabilities": {
+    "uses": ["host.prompt", "host.agent-tools"],
+    "provides": ["service.margin.cards"]
+  },
   "prompt": "Markdown injected into the system prompt while enabled.",
   "exposeTools": ["page_translate", "translate_status"],
   "extraTools": [
@@ -44,6 +49,65 @@ overrides the built-in. `AGENTCHAT_PLUGINS_DIR` points the user dir elsewhere
 | `prompt`      | string   | no       | Fragment appended to every session's system prompt while enabled. Write it as agent-facing instructions: what the tools do, when to use them, common pitfalls. |
 | `exposeTools` | string[] | no       | Names of tools in `server/hub/tools.mjs` this plugin owns. Disabling the plugin hides them from agents **and** stops hub-answered tools from responding. Unknown names are warned and skipped. |
 | `extraTools`  | object[] | no       | Additional tool schemas appended to the table while enabled. Same `{name, description, parameters}` JSON-schema shape as `tools.mjs`. |
+| `category`    | string   | no       | Store grouping such as `reading`, `media`, `safety`, or `general`. |
+| `capabilities` | object  | no       | `{uses:[...], provides:[...]}` capability ids consumed from Myna or exported to other plugins. Unknown ids are warned and dropped. |
+
+## Capability API contract
+
+`shared/plugin-capabilities.json` is the registry of plugin-facing interfaces.
+Each row has an id, category, human description, callable interface string,
+and a status:
+
+- **stable** — implemented and safe to build against today;
+- **beta** — implemented but expected to change;
+- **planned** — a design commitment only. Plugin code must not call it yet.
+
+A manifest declares the contract explicitly:
+
+```json
+"capabilities": {
+  "uses": ["host.prompt", "host.agent-tools", "host.page-bus"],
+  "provides": ["service.margin.cards"]
+}
+```
+
+`uses` means the plugin consumes a Myna host API. `provides` means other
+plugins can reuse a service this plugin exports. The plugin store renders
+both lists so users and developers can see how a feature composes with AI,
+page UI, data, media, browser, and security capabilities. The registry is
+the boundary for the "every feature exposes an API" rule: when a core Myna
+feature becomes plugin-accessible, add or promote a capability row here and
+wire a real implementation; do not document it as stable before it exists.
+
+Current stable host extension points are manifest prompt/tool registration,
+the page plugin bus, selection toolbar actions, plugin config, and plugin
+store metadata. Current stable reusable services are margin cards, local
+notes, page marks, and translation/transcript pipelines. Planned host APIs
+cover plugin storage, tab control, page automation, browser inspection,
+consent, and media capture. Background service invocation is beta through the uniform
+`service_call` runtime route. Headless feature capabilities now live behind
+explicit services (`translate`, `notes`, `media`, `ai`) rather than dedicated
+runtime messages; the service worker's remaining direct commands are limited
+to gesture-sensitive composer/panel actions (`selection_*`, `video_ask`), the
+MV3/offscreen control plane, recording acknowledgements, generic plugin state,
+and `service_call` itself. Lifecycle events are beta through
+`window.__abPlugins.onPluginState/pluginState`; plugins still need to implement
+their own DOM cleanup when disabled. Content plugins should subscribe instead
+of treating the first `plugin_state` answer as permanent:
+
+```js
+window.__abPlugins.onPluginState("my-plugin", ({ enabled, ui }) => {
+  if (enabled) registerMyPlugin(ui);
+  else unregisterMyPlugin();
+});
+```
+
+
+AI context/actions are beta host APIs on `window.__abPlugins`:
+`context()` returns page identity/selection/viewport, while
+`ai.ask/askText` starts a page-scoped Myna turn without hijacking the main
+side-panel chat (top frame only, because streaming events are delivered to
+frame 0).
 
 ## Enabling and disabling
 

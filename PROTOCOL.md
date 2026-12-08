@@ -1790,3 +1790,47 @@ Tool-schema discovery rides `capabilities` directly.
   `extraTools`). CLI and remote clients no longer need out-of-band schema
   knowledge to list or describe callable plugin tools. Plugin descriptors
   still carry only names in `plugins[].tools`; schemas live once in `tools`.
+
+## protocol v2.34
+
+Panel-driven plugin controls become explicit and window-safe.
+
+- `plugins_list` and `plugin_set` may be sent through a side-panel port; the
+  service worker relays them to the hub in hub mode. In direct mode the panel
+  receives an empty `plugins` frame because plugins are a hub feature.
+- `plugins` frames are broadcast to every open panel, like `capabilities`, so
+  plugin enabled state cannot diverge between browser windows.
+- `ui_translate` gains optional `tabId`. When present it names the exact tab
+  to start/stop/status translation for; when absent the legacy panel-window
+  resolution remains. This matters for popup-bound panels and multi-window
+  browsers where the focused window is not necessarily the panel's target.
+
+## protocol v2.35
+
+Plugin descriptors carry capability contracts for the plugin store and
+developer-facing API surface.
+
+- `plugins[]` rows (both the `plugins` frame and `capabilities.plugins[]`)
+  gain optional `category` and `capabilities` fields. `category` is a small
+  store grouping string such as `reading`, `media`, `safety`, or `general`.
+- `capabilities` is `{uses:[capabilityId], provides:[capabilityId]}`.
+  `uses` names host APIs the plugin consumes; `provides` names reusable
+  services it exports to other plugins. Ids are validated against
+  `shared/plugin-capabilities.json`; unknown ids are warned and dropped by
+  the hub rather than advertised as real interfaces. Plugins may consume
+  host or service capabilities, but may only `provide` `service.*` ids.
+- Capability registry rows carry `status`: `stable` means the interface is
+  implemented, `beta` means usable but changing, and `planned` is a design
+  commitment that must not be called yet. Clients must render planned APIs
+  as documentation/roadmap, never as available actions.
+- The first beta host APIs land on the content-side plugin bus:
+  `window.__abPlugins.context()` returns page URL/title/selection/viewport,
+  and `window.__abPlugins.ai.ask/askText` uses the existing `page_ask`
+  channel to start a page-scoped Myna turn without opening or hijacking the
+  side-panel chat.
+
+## protocol v2.36
+
+- Content-side plugin lifecycle events: when `capabilities` or `plugins` rows change, the service worker compares plugin `enabled`/`ui` state and broadcasts `{target:"plugin-lifecycle",cmd:"state",id,enabled,ui}` to tabs.
+- The content plugin bus exposes `pluginState(id)` and `onPluginState(id, handler)`; handlers receive the latest lifecycle state and may register/unregister page services without requiring a reload.
+- The bus service registry now supports explicit teardown through `unprovide(namespace)` and `unregisterPageTool(name)`. `margin` and `notes` use the lifecycle channel for dynamic activation/deactivation; notes leaves already-painted user marks in place as page data while removing its controls/services when disabled.

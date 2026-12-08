@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "capabilities": [
+    {
+      "id": "host.prompt",
+      "name": "Agent prompt fragment",
+      "category": "ai",
+      "status": "stable",
+      "interface": "plugin.json: prompt",
+      "description": "Inject concise operating instructions into every agent session while the plugin is enabled."
+    },
+    {
+      "id": "host.agent-tools",
+      "name": "Agent tool registration",
+      "category": "ai",
+      "status": "stable",
+      "interface": "plugin.json: exposeTools / extraTools",
+      "description": "Expose existing browser tools or add plugin-owned tool schemas to the agent tool table."
+    },
+    {
+      "id": "host.page-bus",
+      "name": "Page plugin bus",
+      "category": "page",
+      "status": "stable",
+      "interface": "window.__abPlugins.provide/call/registerPageTool",
+      "description": "Let page-side plugins publish services, call each other, and answer agent tools inside the tab."
+    },
+    {
+      "id": "host.page-toolbar",
+      "name": "Selection toolbar actions",
+      "category": "page",
+      "status": "stable",
+      "interface": "window.__abPlugins.registerToolbarAction",
+      "description": "Add actions to the selection/floating page toolbar with plugin-owned handlers."
+    },
+    {
+      "id": "host.config",
+      "name": "Plugin configuration",
+      "category": "runtime",
+      "status": "stable",
+      "interface": "config.plugins.<id> + plugin_state",
+      "description": "Persist enabled state and plugin-owned UI configuration, readable by content-side plugin code."
+    },
+    {
+      "id": "host.background-services",
+      "name": "Background service invocation",
+      "category": "runtime",
+      "status": "beta",
+      "interface": "chrome.runtime.sendMessage({cmd:\"service_call\",service,op,args})",
+      "description": "Invoke explicit background service operations through one permissioned message route instead of adding feature-specific runtime messages."
+    },
+    {
+      "id": "host.store-ui",
+      "name": "Plugin store metadata",
+      "category": "runtime",
+      "status": "stable",
+      "interface": "capabilities.plugins[] + plugins_list/plugin_set",
+      "description": "Describe, browse, enable, and disable plugins consistently across panel, admin, hub, and remote clients."
+    },
+    {
+      "id": "service.margin.cards",
+      "name": "Margin card service",
+      "category": "page",
+      "status": "stable",
+      "interface": "__abPlugins.call('margin', ...)",
+      "description": "Mount streaming answer cards, follow-up inputs, anchors, collapse rows, and reader-mode card surfaces."
+    },
+    {
+      "id": "service.notes",
+      "name": "Local notes service",
+      "category": "data",
+      "status": "stable",
+      "interface": "note_* agent tools + notes sidebar store",
+      "description": "Read and write local markdown notes, tags, page quotes, and anchored evidence without a cloud account."
+    },
+    {
+      "id": "service.marks",
+      "name": "Page annotation service",
+      "category": "page",
+      "status": "stable",
+      "interface": "__abPlugins.call('marks', ...)",
+      "description": "Create, remove, and navigate quote-anchored highlights, underlines, circles, and comment cards on pages."
+    },
+    {
+      "id": "service.translate",
+      "name": "Translation and transcript service",
+      "category": "media",
+      "status": "stable",
+      "interface": "translate_* / subtitle_* / transcript_* tools",
+      "description": "Reuse the cached page translation pipeline, bilingual subtitles, transcript extraction, and video download tools."
+    },
+    {
+      "id": "service.media",
+      "name": "Media download and learning service",
+      "category": "media",
+      "status": "beta",
+      "interface": "chrome.runtime.sendMessage({cmd:\"service_call\",service:\"media\",op,args})",
+      "description": "Download video through the hub, save subtitle/danmaku files, read learning cues, and start summary or danmaku-analysis turns without feature-specific runtime messages."
+    },
+    {
+      "id": "host.ai-context",
+      "name": "AI context API",
+      "category": "ai",
+      "status": "beta",
+      "interface": "window.__abPlugins.context()",
+      "description": "Read the active page URL, title, selection, and viewport through one plugin-facing context object."
+    },
+    {
+      "id": "host.ai-actions",
+      "name": "AI action API",
+      "category": "ai",
+      "status": "beta",
+      "interface": "window.__abPlugins.ai.ask/askText",
+      "description": "Start a top-frame, page-scoped Myna AI turn, stream events into plugin UI, or await the collected text without hijacking the main chat."
+    },
+    {
+      "id": "host.storage",
+      "name": "Plugin storage API",
+      "category": "data",
+      "status": "planned",
+      "interface": "myna.storage.<pluginId>.* (planned)",
+      "description": "Plugin-scoped persistent key/value and file storage with quota, migration, and clearing semantics."
+    },
+    {
+      "id": "host.lifecycle",
+      "name": "Plugin lifecycle events",
+      "category": "runtime",
+      "status": "beta",
+      "interface": "window.__abPlugins.onPluginState/pluginState",
+      "description": "Dynamic activation and cleanup notifications for page plugins when hub-side enabled state or plugin UI config changes."
+    },
+    {
+      "id": "host.browser-tabs",
+      "name": "Browser tab API",
+      "category": "browser",
+      "status": "planned",
+      "interface": "myna.tabs.* (planned)",
+      "description": "Permissioned tab discovery, targeting, navigation, grouping, and scratch-tab creation for plugin workflows."
+    },
+    {
+      "id": "host.page-automation",
+      "name": "Page automation API",
+      "category": "browser",
+      "status": "planned",
+      "interface": "myna.page.* (planned)",
+      "description": "Permissioned DOM snapshot, extraction, click, fill, navigation, and write actions so plugins can compose browser automation without owning CDP access."
+    },
+    {
+      "id": "host.browser-inspect",
+      "name": "Browser inspection API",
+      "category": "browser",
+      "status": "planned",
+      "interface": "myna.inspect.* (planned)",
+      "description": "Plugin-facing console, network, DOM, performance, and screenshot inspection primitives scoped by tab and permission."
+    },
+    {
+      "id": "host.consent",
+      "name": "Consent and permission API",
+      "category": "security",
+      "status": "planned",
+      "interface": "myna.permissions.request/withConsent (planned)",
+      "description": "Declare sensitive capabilities and route write actions through the same user-consent gate as core browser tools."
+    },
+    {
+      "id": "host.media",
+      "name": "Media capture API",
+      "category": "media",
+      "status": "planned",
+      "interface": "myna.media.screenshot/audio/video (planned)",
+      "description": "Uniform capture primitives for screenshots, page media, audio, video, and transcript-backed analysis."
+    }
+  ]
+}

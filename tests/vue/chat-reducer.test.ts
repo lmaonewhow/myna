@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildChatMessage,
+  initialChatState,
+  reduceChatEvent,
+  startUserTurn,
+} from '../../shared/domain/chat';
+
+describe('chat reducer', () => {
+  it('appends streamed tokens to the active assistant projection', () => {
+    let state = startUserTurn(initialChatState(), 'hello');
+    state = reduceChatEvent(state, { kind: 'token', text: 'read' });
+    state = reduceChatEvent(state, { kind: 'token', text: 'ing' });
+
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages[1].text).toBe('reading');
+    expect(state.streaming).toBe(true);
+  });
+
+  it('tracks tool lifecycle without Chrome APIs', () => {
+    let state = startUserTurn(initialChatState(), 'inspect');
+    state = reduceChatEvent(state, { kind: 'tool_use', id: 't1', tool: 'read_page' });
+    state = reduceChatEvent(state, { kind: 'tool_result', id: 't1', ok: true, summary: 'done' });
+
+    expect(state.messages[1].toolCalls?.[0]).toMatchObject({
+      tool: 'read_page',
+      status: 'done',
+      summary: 'done',
+    });
+  });
+
+  it('done closes the active assistant projection', () => {
+    let state = startUserTurn(initialChatState(), 'hello');
+    state = reduceChatEvent(state, { kind: 'token', text: 'answer' });
+    state = reduceChatEvent(state, { kind: 'done' });
+
+    expect(state.streaming).toBe(false);
+    expect(state.activeAssistantId).toBeNull();
+    expect(state.messages[1].streaming).toBe(false);
+  });
+
+  it('builds the minimal existing wire shape', () => {
+    expect(buildChatMessage('c1', 'hello')).toEqual({
+      type: 'chat',
+      chatId: 'c1',
+      text: 'hello',
+    });
+  });
+
+  it('includes current-tab context when provided', () => {
+    const context = {
+      currentTab: { tabId: 7, url: 'https://example.com', title: 'Example' },
+      tabs: [],
+    };
+    expect(buildChatMessage('c1', 'hello', context)).toEqual({
+      type: 'chat',
+      chatId: 'c1',
+      text: 'hello',
+      context,
+    });
+  });
+
+  it('includes attachments when provided', () => {
+    const attachments = [{ name: 'a.txt', mimeType: 'text/plain', base64: 'aGk=' }];
+    expect(buildChatMessage('c1', 'hello', undefined, attachments)).toEqual({
+      type: 'chat',
+      chatId: 'c1',
+      text: 'hello',
+      attachments,
+    });
+  });
+});

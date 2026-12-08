@@ -7,3 +7,9 @@ node_modules/
 .env
 .env.*
 server/node_modules
+.output/
+.wxt/
+public/content/
+public/page/
+public/ui/
+public/icons/

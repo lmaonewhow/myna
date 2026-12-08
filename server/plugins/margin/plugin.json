@@ -40,5 +40,18 @@
       "pink": "#e26a9e",
       "purple": "#8f6fd8"
     }
+  },
+  "category": "reading",
+  "capabilities": {
+    "uses": [
+      "host.prompt",
+      "host.agent-tools",
+      "host.page-bus",
+      "host.lifecycle",
+      "host.config"
+    ],
+    "provides": [
+      "service.margin.cards"
+    ]
   }
 }
