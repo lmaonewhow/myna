@@ -25,19 +25,7 @@ import {
   MessageContent,
   MessageResponse,
 } from '@/components/ai-elements/message'
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from '@/components/ai-elements/reasoning'
 import { Shimmer } from '@/components/ai-elements/shimmer'
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from '@/components/ai-elements/tool'
 import {
   PromptInput,
   PromptInputActionAddAttachments,
@@ -55,7 +43,7 @@ import { useChatStore } from '../../shared/stores/chat'
 import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
-import WorkSummary from './WorkSummary.vue'
+import TurnSteps from './TurnSteps.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -105,22 +93,6 @@ function handleSubmit(message: PromptInputMessage) {
 
 function handlePromptError(error: { code: string, message: string }) {
   console.warn('[myna] prompt input rejected', error)
-}
-
-// Domain tool status → AI SDK tool part state expected by the Tool elements.
-function toolHeaderState(status: 'running' | 'done' | 'failed') {
-  if (status === 'running') return 'input-available' as const
-  if (status === 'done') return 'output-available' as const
-  return 'output-error' as const
-}
-
-// Header titles stay one line: the human label carries the meaning, the tool
-// name only earns its prefix when it is a real tool identity — adapters that
-// report the generic fallback name "tool" would just add noise.
-function toolTitle(call: { tool: string, label?: string }) {
-  const generic = !call.tool || call.tool === 'tool'
-  if (generic) return call.label || call.tool
-  return call.label ? `${call.tool} · ${call.label}` : call.tool
 }
 
 // ---- composer expansion: long input earns a full-height editor ----
@@ -269,15 +241,14 @@ if (reduceMotion) {
             <MynaBird state="idle" :size="20" still />
           </span>
           <MessageContent>
-            <Reasoning
-              v-if="message.thinking"
-              :is-streaming="message.streaming === true && !message.text"
-            >
-              <ReasoningTrigger />
-              <ReasoningContent :content="message.thinking" />
-            </Reasoning>
+            <TurnSteps
+              :steps="message.steps"
+              :legacy-thinking="message.thinking"
+              :legacy-tool-calls="message.toolCalls"
+              :active="message.streaming === true"
+            />
             <div
-              v-else-if="message.streaming && !message.text"
+              v-if="!message.steps?.length && !message.thinking && message.streaming && !message.text"
               class="reasoning-waiting"
             >
               <BrainIcon class="size-4" />
@@ -285,32 +256,6 @@ if (reduceMotion) {
                 {{ t('panel.thinking') }}
               </Shimmer>
             </div>
-            <WorkSummary
-              v-if="message.toolCalls?.length"
-              class="tool-list"
-              :tool-calls="message.toolCalls"
-              :active="message.streaming === true"
-            >
-              <Tool
-                v-for="(call, index) in message.toolCalls"
-                :key="call.id || `${call.tool}-${index}`"
-              >
-                <ToolHeader
-                  type="dynamic-tool"
-                  :tool-name="call.tool"
-                  :title="toolTitle(call)"
-                  :state="toolHeaderState(call.status)"
-                />
-                <ToolContent v-if="call.args != null || call.summary">
-                  <ToolInput v-if="call.args != null" :input="call.args" />
-                  <ToolOutput
-                    v-if="call.summary"
-                    :output="call.status === 'failed' ? undefined : call.summary"
-                    :error-text="call.status === 'failed' ? call.summary : undefined"
-                  />
-                </ToolContent>
-              </Tool>
-            </WorkSummary>
             <MessageResponse :content="message.text" />
           </MessageContent>
         </Message>

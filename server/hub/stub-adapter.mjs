@@ -84,6 +84,7 @@ export function createSession(name, ctx) {
           ok: true,
           summary: "Read example.com — 842 characters",
         });
+        emit({ kind: "thinking", text: "Now let me run the command. " });
         emit({
           kind: "tool_use",
           id: "stub-tool-2",
