@@ -148,6 +148,13 @@ export const useChatStore = defineStore('chat', {
       this.chatState = startUserTurn(this.chatState, trimmed);
       return true;
     },
+    // Resend the most recent user message — the error path leaves the failed
+    // turn visible, retry starts a fresh turn with the same text.
+    retryLast() {
+      const lastUser = [...this.chatState.messages].reverse().find((m) => m.role === 'user');
+      if (!lastUser || this.streaming) return false;
+      return this.send(lastUser.text);
+    },
     resumeChat(chatId: string) {
       if (!this.transport) return false;
       return this.transport.send({ type: 'chat_resume', chatId });

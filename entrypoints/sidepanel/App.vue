@@ -40,7 +40,7 @@ import {
 import { createChromeHubTransport } from '../../shared/adapters/chrome-hub-transport'
 import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-context'
 import { useChatStore } from '../../shared/stores/chat'
-import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
+import { displayError, languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
 import TurnSteps from './TurnSteps.vue'
@@ -237,7 +237,15 @@ if (reduceMotion) {
     <Conversation v-if="chat.messages.length" class="conversation-region">
       <ConversationContent class="conversation-content">
         <template v-for="message in chat.messages" :key="message.id">
-        <div v-if="message.role === 'system'" class="sys-chip">{{ message.text }}</div>
+        <div v-if="message.role === 'system'" class="sys-chip" :class="{ 'sys-error': message.error }">
+          {{ message.error ? displayError(message.text) : message.text }}
+          <button
+            v-if="message.error && !chat.streaming"
+            type="button"
+            class="retry-btn"
+            @click="chat.retryLast()"
+          >{{ t('panel.retry') }}</button>
+        </div>
         <Message
           v-else
           :from="message.role"
