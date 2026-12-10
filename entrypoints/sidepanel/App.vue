@@ -228,10 +228,6 @@ if (reduceMotion) {
       <button class="new-chat" type="button" @click="chat.newChat">
         {{ t('panel.newChat') }}
       </button>
-      <div class="mascot-mark" aria-label="小八">
-        <MynaBird :state="birdState" :size="44" />
-      </div>
-      <span class="mascot-name">小八</span>
     </div>
 
     <Conversation v-if="chat.messages.length" class="conversation-region">
